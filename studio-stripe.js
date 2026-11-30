@@ -1,0 +1,44 @@
+'use strict';
+(function(){
+const $=id=>document.getElementById(id),root=$('stripe-content'),status=$('live-status'),priv=$('stripe-private'),lockView=$('stripe-lock');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=(n,c='eur')=>Number.isFinite(n)&&c==='eur'?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100):'—';
+const date=n=>n?new Date(n*1000).toLocaleDateString('fr-FR',{timeZone:'Indian/Reunion'}):'—';
+const plans={Essentiel:[2990,5000],Pro:[4990,8000],Premium:[7990,13000]};
+const labels={active:'Actif',trialing:'Essai',past_due:'En retard',unpaid:'Impayé',canceled:'Résilié',incomplete:'Incomplet',incomplete_expired:'Expiré',paused:'En pause',paid:'Payée',open:'Ouverte',draft:'Brouillon',void:'Annulée',uncollectible:'Irrécouvrable'};
+let sb,user=null,busy=false,epoch=0,state=null,checkout=null;
+const msg=(s,bad=false)=>{status.textContent=s;status.classList.toggle('error',bad);};
+const lock=s=>{epoch++;user=null;state=null;checkout=null;root.replaceChildren();priv.hidden=true;lockView.hidden=false;$('stripe-lock-message').textContent=s;busy=false;};
+const setBusy=v=>{busy=v;$('stripe-refresh').disabled=v;root.querySelectorAll('button').forEach(b=>b.disabled=v);};
+async function authorize(){const {data,error}=await sb.auth.getUser();if(error||!data?.user?.email_confirmed_at||data.user.is_anonymous)throw Error('Connectez-vous dans Studio.');const u=data.user;const a=await sb.from('studio_admins').select('user_id').eq('user_id',u.id).maybeSingle();if(a.error||a.data?.user_id!==u.id)throw Error('Accès administrateur requis.');if(user&&user.id!==u.id)throw Error('Session modifiée.');return u;}
+async function call(body){const u=await authorize();const s=await sb.auth.getSession();if(!s.data?.session?.access_token||s.data.session.user.id!==u.id)throw Error('Session expirée.');const r=await fetch('https://cwahvlahpfnpdkxwptju.supabase.co/functions/v1/stripe-test-studio',{method:'POST',headers:{authorization:'Bearer '+s.data.session.access_token,apikey:'sb_publishable_BkOw4KC3S2G7gSWMxxuqow_StIMkYlT','content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||d.mode!=='test')throw Error(d.error||'Connexion Stripe impossible.');return d;}
+const panel=(t,b)=>'<section class="panel"><h2>'+esc(t)+'</h2>'+b+'</section>';
+const kpi=(t,v,n='')=>'<div class="kpi"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><span>'+esc(n)+'</span></div>';
+const row=(t,d,a='')=>'<article class="record"><div><h3>'+esc(t)+'</h3><div class="live-meta">'+d.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div></div><div class="actions">'+a+'</div></article>';
+const empty='<div class="empty">Aucun élément.</div>';
+const tag=s=>'<span class="tag '+(['active','paid'].includes(s)?'good':'warn')+'">'+esc(labels[s]||s)+'</span>';
+function list(items,render){return items.length?items.map(render).join(''):empty;}
+function collapsible(items,render){return list(items.slice(0,5),render)+(items.length>5?'<details><summary>Voir les '+(items.length-5)+' autres</summary>'+list(items.slice(5),render)+'</details>':'');}
+function safeCheckout(s){try{const u=new URL(s);return u.origin==='https://checkout.stripe.com'&&u.pathname.includes('cs_test_')?u.href:null;}catch{return null;}}
+function render(){
+if(!state)return;
+const subs=state.subscriptions,inv=state.invoices,active=subs.filter(s=>s.status==='active'&&Object.hasOwn(plans,s.plan)),due=inv.filter(i=>i.status==='open'&&i.amount_remaining>0&&i.currency==='eur');
+const mrr=active.reduce((a,s)=>a+plans[s.plan][0],0),paid=inv.filter(i=>i.status==='paid'&&i.currency==='eur').reduce((a,i)=>a+i.amount_paid,0);
+const warning=state.more_subscriptions||state.more_invoices?'<p class="live-notice">Résultats limités aux 100 derniers éléments par catégorie. Indicateurs partiels.</p>':'';
+root.innerHTML='<div class="heading"><div><h1>Paiements Stripe</h1><p>Abonnements et factures du compte de test Alizéon.</p></div><a class="secondary" href="https://dashboard.stripe.com/test/subscriptions" target="_blank" rel="noopener noreferrer">Dashboard Stripe ↗</a></div>'+warning+'<div class="kpis">'+kpi('Abonnements Alizéon actifs',active.length)+kpi('Mensuel brut de test',money(mrr),'Tarifs fixes actifs, avant remises et frais')+kpi('Factures payées · Test',money(paid),'Total des factures affichées, hors remboursements')+kpi('Factures ouvertes',due.length,'Non nécessairement en retard')+'</div>'+
+panel('Créer un lien de paiement de test','<p>Frais de création et premier mois au paiement, puis abonnement mensuel. Aucun rattachement à une entreprise réelle.</p><div class="form-actions">'+Object.entries(plans).map(([p,v])=>'<button class="primary" data-plan="'+p+'">'+p+' · '+money(v[0]+v[1])+'</button>').join('')+'</div>'+(checkout?'<div class="live-notice"><p>Lien de test créé. Expire selon Stripe.</p><a class="mini" href="'+esc(checkout)+'" target="_blank" rel="noopener noreferrer">Ouvrir Checkout ↗</a> <button class="mini" data-copy="1">Copier le lien</button></div>':''))+
+panel('Abonnements de test',collapsible(subs,s=>row((s.plan||'Autre tarif')+' · '+(labels[s.status]||s.status),[s.id,'Client Stripe : '+(s.customer||'—'),'Fin de période : '+date(s.period_end),s.cancel_at_period_end?'Résiliation programmée':'Renouvellement selon Stripe'],tag(s.status)+(Object.hasOwn(plans,s.plan)&&['active','trialing','past_due'].includes(s.status)?'<button class="mini" data-sub="'+esc(s.id)+'" data-action="'+(s.cancel_at_period_end?'resume':'cancel')+'">'+(s.cancel_at_period_end?'Annuler la résiliation':'Résilier à échéance')+'</button>':''))))+
+panel('Factures et transactions de test',collapsible(inv,i=>row((i.number||i.id)+' · '+(labels[i.status]||i.status),[date(i.created),'Payé : '+money(i.amount_paid,i.currency),'Dû : '+money(i.amount_due,i.currency),'Restant : '+money(i.amount_remaining,i.currency)],tag(i.status)+' <a class="mini" href="https://dashboard.stripe.com/test/invoices/'+esc(encodeURIComponent(i.id))+'" target="_blank" rel="noopener noreferrer">Détail Stripe ↗</a>')))+
+panel('Événements reçus par Supabase',collapsible(state.events,e=>row(e.event_type,[new Date(e.received_at).toLocaleString('fr-FR',{timeZone:'Indian/Reunion'}),e.stripe_object_id],'<span class="tag good">Reçu</span>')));
+}
+async function refresh(){if(busy||!user)return;const t=epoch;setBusy(true);msg('Actualisation Stripe…');try{const d=await call({action:'overview'});if(t!==epoch)return;state=d;render();msg('Données Stripe test et journal Supabase chargés.');}catch(e){if(t===epoch){state=null;checkout=null;root.replaceChildren();msg(e.message,true);}}finally{if(t===epoch)setBusy(false);}}
+root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||busy||!user)return;if(b.dataset.copy){try{await navigator.clipboard.writeText(checkout);msg('Lien copié.');}catch{msg('Copie impossible : ouvrez le lien.',true);}return;}
+const action=b.dataset.plan?'checkout':b.dataset.action;if(!['checkout','cancel','resume'].includes(action))return;
+if(action!=='checkout'&&!confirm(action==='cancel'?'Programmer la résiliation de cet abonnement TEST à la fin de sa période ?':'Annuler la résiliation programmée de cet abonnement TEST ?'))return;
+const t=epoch;setBusy(true);msg('Opération de test en cours…');try{const d=await call({action,plan:b.dataset.plan,id:b.dataset.sub,request_id:crypto.randomUUID()});if(t!==epoch)return;if(action==='checkout'){checkout=safeCheckout(d.url);if(!checkout)throw Error('Lien de test invalide.');render();msg('Lien de test créé.');}else{const next=await call({action:'overview'});if(t!==epoch)return;state=next;render();msg('Abonnement de test mis à jour.');}}catch(e){if(t===epoch)msg(e.message+' Actualisez avant de réessayer.',true);}finally{if(t===epoch)setBusy(false);}});
+$('stripe-refresh').addEventListener('click',refresh);$('stripe-logout').addEventListener('click',async()=>{lock('Déconnexion.');try{await sb.auth.signOut({scope:'local'});}catch{}});
+if(!globalThis.supabase?.createClient){lock('Bibliothèque indisponible. Actualisez en ligne.');return;}
+sb=globalThis.supabase.createClient('https://cwahvlahpfnpdkxwptju.supabase.co','sb_publishable_BkOw4KC3S2G7gSWMxxuqow_StIMkYlT',{auth:{storage:sessionStorage,storageKey:'alizeon-studio-live-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(user&&session?.user?.id!==user.id))lock('Session interrompue. Retournez dans Studio.');});
+(async()=>{const t=epoch;try{const u=await authorize();if(t!==epoch)return;user=u;priv.hidden=false;lockView.hidden=true;$('live-email').textContent=u.email;await refresh();}catch(e){if(t===epoch)lock(e.message);}})();
+})();

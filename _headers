@@ -34,3 +34,14 @@
   Cache-Control: no-cache
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
+
+/studio-stripe.html
+  Cache-Control: no-store
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+/studio-stripe
+  Cache-Control: no-store
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+/studio-stripe.js
+  Cache-Control: no-cache
