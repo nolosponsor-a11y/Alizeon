@@ -1,4 +1,4 @@
-# Alizéon V0.4.1 — prototype statique
+# Alizéon V0.5.0 — prototype statique
 
 ## Tester sur PC (Windows)
 1. Extraire le ZIP.
@@ -61,3 +61,9 @@
 ## V0.4.1 — Sixième démonstration
 - Altitude Coaching : séances individuelles, réservations, planning, équipements, tâches, clients, tarifs, encaissements fictifs et options du site. Les données fictives initiales sont préremplies comme dans les autres démos.
 - Ajout à la grille du site public et au catalogue des secteurs d’Alizéon Studio. Les dix clients et les tarifs de Studio restent inchangés en nombre et en montant ; Studio Lagon est remplacé par Altitude Coaching dans les exemples.
+
+## V0.5.0 — Bêta Studio privée
+- `studio-prive.html` : connexion par e-mail/mot de passe, contrôle serveur de l’utilisateur et vérification de son rôle dans `studio_admins`. SDK Supabase JS CDN épinglé à 2.119.2, clé publiable uniquement. Session dans sessionStorage ; les fiches sont conservées uniquement dans Supabase. Actualisation manuelle pour consulter les changements d’un autre appareil.
+- Les dix onglets lisent les tables réelles et enregistrent les fiches. Conversion de prospect, création/modification de client et enregistrement de paiement d’abonnement reçu hors plateforme par RPC transactionnels, contrôlés par RLS. Aucun prélèvement réel. Pas de suppression de données depuis cette interface.
+- Les six démos métier et `studio.html` restent fictifs, sans import vers la base réelle. Ne pas saisir de données réelles dans les démos.
+- Les fichiers privés, la récupération de mot de passe, MFA, la gestion des comptes professionnels, le paiement en ligne et les documents officiels restent à développer. Tests de connexion avec le vrai mot de passe et rendu PC/iPhone à réaliser par le propriétaire.
