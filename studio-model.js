@@ -1,8 +1,8 @@
 'use strict';
 (function(root){
 const plans={Essentiel:{monthly:2990,setup:5000},Pro:{monthly:4990,setup:8000},Premium:{monthly:7990,setup:13000}};
-const sectors=['Automobile','Beauté','Artisanat','Restauration','Location automobile','Autre'];
-const demos={'Automobile':'demo-auto.html','Beauté':'demo-beaute.html','Artisanat':'demo-artisan.html','Restauration':'demo-restaurant.html','Location automobile':'demo-location.html'};
+const sectors=['Automobile','Beauté','Artisanat','Restauration','Location automobile','Sport & coaching','Autre'];
+const demos={'Automobile':'demo-auto.html','Beauté':'demo-beaute.html','Artisanat':'demo-artisan.html','Restauration':'demo-restaurant.html','Location automobile':'demo-location.html','Sport & coaching':'demo-sport.html'};
 const status={prospects:['À contacter','Contacté','Démo présentée','Proposition envoyée','Converti','Perdu'],clients:['Actif','En préparation','Archivé'],sites:['À créer','En création','À valider','En ligne','Suspendu'],subscriptions:['Actif','En attente','Suspendu','Résilié'],finance:['Recette','Dépense'],planning:['À faire','En cours','Terminé'],support:['Ouvert','En cours','Résolu'],documents:['Brouillon','Prêt','Archivé']};
 const money=c=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(c/100);
 function today(now=new Date()){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Indian/Reunion',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);return ['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-');}
@@ -20,7 +20,7 @@ function create(now=new Date(),examples=true){
 const date=today(now),d=n=>shift(date,n);
 const s={date,seq:0,settings:{name:'Alizéon Studio',owner:'Administrateur démo',goal:10,notes:'Objectif : développer les premiers clients à La Réunion.'},prospects:[],clients:[],sites:[],subscriptions:[],finance:[],planning:[],support:[],documents:[]};
 if(!examples)return s;
-const companies=[['Atelier Nova','Automobile','Essentiel'],['Maison Épure','Beauté','Pro'],['Atelier Horizon','Artisanat','Pro'],['Table Australe','Restauration','Premium'],['Horizon Mobilité','Location automobile','Premium'],['Studio Lagon','Autre','Essentiel'],['Jardin Boréal','Artisanat','Essentiel'],['Éclat Austral','Beauté','Pro'],['Les Saveurs du Sud','Restauration','Pro'],['Auto Rivage','Automobile','Pro']];
+const companies=[['Atelier Nova','Automobile','Essentiel'],['Maison Épure','Beauté','Pro'],['Atelier Horizon','Artisanat','Pro'],['Table Australe','Restauration','Premium'],['Horizon Mobilité','Location automobile','Premium'],['Altitude Coaching','Sport & coaching','Essentiel'],['Jardin Boréal','Artisanat','Essentiel'],['Éclat Austral','Beauté','Pro'],['Les Saveurs du Sud','Restauration','Pro'],['Auto Rivage','Automobile','Pro']];
 companies.forEach(([name,sector,plan],i)=>{
  const client={id:uid(s,'clients'),name,sector,contact:'Contact démo '+String(i+1).padStart(2,'0'),email:'contact'+(i+1)+'@example.invalid',status:'Actif',notes:'Entreprise fictive — simulation.'};s.clients.push(client);
  s.sites.push({id:uid(s,'sites'),client:client.id,name:name+' — site',sector,status:i>=7?'En création':'En ligne',due:d(i>=7?i-5:-i),notes:i>=7?'Personnalisation en cours':'Site de démonstration'});

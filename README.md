@@ -1,4 +1,4 @@
-# Alizéon V0.4.0 — prototype statique
+# Alizéon V0.4.1 — prototype statique
 
 ## Tester sur PC (Windows)
 1. Extraire le ZIP.
@@ -57,3 +57,7 @@
 - Aucun compte, contrôle d’accès, paiement réel, backend, stockage persistant ni facture officielle. Le prototype est public : utiliser uniquement des informations fictives. Les données se réinitialisent au rechargement.
 
 - Les exemples incluent deux échéances à encaisser immédiatement. Un paiement d’abonnement simulé crée une opération liée, avance l’échéance et empêche un doublon sur la même période.
+
+## V0.4.1 — Sixième démonstration
+- Altitude Coaching : séances individuelles, réservations, planning, équipements, tâches, clients, tarifs, encaissements fictifs et options du site. Les données fictives initiales sont préremplies comme dans les autres démos.
+- Ajout à la grille du site public et au catalogue des secteurs d’Alizéon Studio. Les dix clients et les tarifs de Studio restent inchangés en nombre et en montant ; Studio Lagon est remplacé par Altitude Coaching dans les exemples.

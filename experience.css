@@ -9,3 +9,6 @@ body[data-demo=rental]{--demo-accent:#e9cf9d;--demo-dark:#263b4b;--paper:#fffdf8
 
 /* V0.3.1 — agenda et données de démonstration */
 .pro-top-actions{display:flex;gap:8px;flex-wrap:wrap}.calendar-day{border-left:3px solid #a28553;padding-left:13px;margin:6px 0}.calendar-day>h3{font-size:17px;text-transform:capitalize;margin:0 0 8px}.calendar-day .pro-cards{margin:0}.pro-card>summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}.pro-card[open]>summary{margin-bottom:10px}@media(max-width:510px){.pro-top-actions{width:100%}.pro-top-actions button{flex:1 1 125px}.calendar-day{padding-left:8px}}
+
+/* V0.4.1 — Altitude Coaching */
+body[data-demo=sport]{--demo-accent:#d9e69b;--demo-dark:#2c3932;--paper:#fbfcf5;--line:#d9dece}.sport-preview{background:#2c3932;color:#edf2d7;position:relative;overflow:hidden}.sport-preview strong{color:#edf2d7;position:relative;z-index:1}.sport-mark{position:absolute;width:52%;height:auto;right:-5%;top:30%;color:#d9e69b;opacity:.34;transform:rotate(-25deg);pointer-events:none}.sport-art{display:grid;place-items:center;color:#d9e69b}.sport-art svg{width:85%;max-height:90%;transform:rotate(-15deg)}

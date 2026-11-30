@@ -6,11 +6,11 @@ const overlap=(a,b,c,d)=>a<d&&b>c;
 const iso=d=>d.toISOString().slice(0,10);
 function shift(day,n){const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return iso(d);}
 function today(now=new Date()){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Indian/Reunion',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);return ['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-');}
-const names={auto:'Atelier Nova',beauty:'Maison Épure',artisan:'Atelier Horizon',restaurant:'Table Australe',rental:'Horizon Mobilité'};
-const catalogs={auto:[['interieur','Nettoyage intérieur',49,60],['renovation','Rénovation esthétique',89,90],['protection','Protection carrosserie',129,120]],beauty:[['manucure','Manucure signature',35,45],['visage','Soin du visage',55,60],['massage','Massage relaxant',75,90]],artisan:[['Peinture','Peinture',15,30],['Rénovation','Rénovation',60,120],['Extérieur','Extérieur',35,70]],restaurant:[['0','Salade de papaye',9,0],['1','Samoussas maison',8,0],['2','Poisson du jour',23,0],['3','Cari de légumes',18,0],['4','Ananas rôti',8,0],['5','Crémeux chocolat',9,0]],rental:[]};
-const resourceNames={auto:'Matériel & stocks',beauty:'Équipe & stocks',artisan:'Matériel & chantiers',restaurant:'Salle & stocks',rental:'Parc automobile'};
-const stockSeeds={auto:[['Shampooing automobile',12,'L'],['Microfibres',24,'pièces'],['Polisseuses',2,'unités']],beauty:[['Huiles de soin',8,'L'],['Vernis',25,'flacons'],['Postes de soin',2,'postes']],artisan:[['Peinture blanche',40,'L'],['Perceuses',3,'unités'],['Échafaudages',2,'unités']],restaurant:[['Riz',30,'kg'],['Boissons',48,'bouteilles'],['Poisson',8,'kg']]};
-const taskSeeds={auto:['Contrôler le matériel de lavage','Commander les produits manquants'],beauty:['Préparer les postes de soin','Vérifier le stock de consommables'],artisan:['Préparer le matériel du prochain chantier','Organiser les visites techniques'],restaurant:['Préparer le service du midi','Vérifier les approvisionnements'],rental:['Contrôler les échéances d’entretien','Préparer les véhicules pour les départs']};
+const names={auto:'Atelier Nova',beauty:'Maison Épure',artisan:'Atelier Horizon',restaurant:'Table Australe',rental:'Horizon Mobilité',sport:'Altitude Coaching'};
+const catalogs={auto:[['interieur','Nettoyage intérieur',49,60],['renovation','Rénovation esthétique',89,90],['protection','Protection carrosserie',129,120]],beauty:[['manucure','Manucure signature',35,45],['visage','Soin du visage',55,60],['massage','Massage relaxant',75,90]],artisan:[['Peinture','Peinture',15,30],['Rénovation','Rénovation',60,120],['Extérieur','Extérieur',35,70]],restaurant:[['0','Salade de papaye',9,0],['1','Samoussas maison',8,0],['2','Poisson du jour',23,0],['3','Cari de légumes',18,0],['4','Ananas rôti',8,0],['5','Crémeux chocolat',9,0]],rental:[],sport:[['bilan','Bilan sportif',30,45],['coaching','Coaching individuel',50,60],['performance','Séance performance',70,90]]};
+const resourceNames={auto:'Matériel & stocks',beauty:'Équipe & stocks',artisan:'Matériel & chantiers',restaurant:'Salle & stocks',rental:'Parc automobile',sport:'Équipements sportifs'};
+const stockSeeds={auto:[['Shampooing automobile',12,'L'],['Microfibres',24,'pièces'],['Polisseuses',2,'unités']],beauty:[['Huiles de soin',8,'L'],['Vernis',25,'flacons'],['Postes de soin',2,'postes']],artisan:[['Peinture blanche',40,'L'],['Perceuses',3,'unités'],['Échafaudages',2,'unités']],restaurant:[['Riz',30,'kg'],['Boissons',48,'bouteilles'],['Poisson',8,'kg']],sport:[['Haltères',12,'paires'],['Bandes élastiques',8,'unités'],['Tapis de sol',6,'unités']]};
+const taskSeeds={auto:['Contrôler le matériel de lavage','Commander les produits manquants'],beauty:['Préparer les postes de soin','Vérifier le stock de consommables'],artisan:['Préparer le matériel du prochain chantier','Organiser les visites techniques'],restaurant:['Préparer le service du midi','Vérifier les approvisionnements'],rental:['Contrôler les échéances d’entretien','Préparer les véhicules pour les départs'],sport:['Préparer les séances de la semaine','Vérifier le matériel sportif']};
 const active=r=>!['Refusée','Annulée'].includes(r.status);
 function create(mode,now=new Date(),examples=false){
 if(!names[mode])throw Error('Métier inconnu');
@@ -24,7 +24,7 @@ const slots=(s,meal)=>s.mode==='restaurant'?(meal==='lunch'?[720,750,780,810]:[1
 function bookingInfo(s,x){
 if(!validDay(s,x.date)||!slots(s,x.meal).includes(x.start))return null;
 let item=service(s,x.service),party=Number(x.party);
-if(s.mode==='restaurant'){if(!Number.isInteger(party)||party<1||party>8||!['lunch','dinner'].includes(x.meal))return null;item={name:'Table pour '+party+' personne(s)',price:party*10,duration:90};}else if(!['auto','beauty'].includes(s.mode)||!item)return null;
+if(s.mode==='restaurant'){if(!Number.isInteger(party)||party<1||party>8||!['lunch','dinner'].includes(x.meal))return null;item={name:'Table pour '+party+' personne(s)',price:party*10,duration:90};}else if(!['auto','beauty','sport'].includes(s.mode)||!item)return null;
 const same=s.requests.filter(r=>active(r)&&r.kind==='booking'&&r.date===x.date&&overlap(x.start,x.start+item.duration,r.start,r.start+r.duration));
 if(s.mode==='restaurant'){
 const points=[x.start,...same.map(r=>r.start).filter(t=>t>x.start&&t<x.start+item.duration)];
@@ -87,7 +87,7 @@ function example(kind,x,status,payment='later',details={}){
  if(status==='Annulée')transition(s,r.id,'cancel');
  return r;
 }
-if(s.mode==='auto'||s.mode==='beauty'){
+if(['auto','beauty','sport'].includes(s.mode)){
  const [a,b,c]=s.catalog.map(x=>x.id);
  const book=(n,start,service,status,payment)=>example('booking',{date:date(n),start,service},status,payment);
  book(-5,540,a,'Terminée','onsite');book(-3,660,b,'Terminée','online');book(-2,900,c,'Annulée','online');
@@ -106,7 +106,7 @@ if(s.mode==='auto'||s.mode==='beauty'){
  rent('v1',-8,-5,'Terminée','onsite');rent('v2',-6,-3,'Terminée','online');rent('v1',-3,-1,'Annulée','online');
  rent('v1',1,4,'Confirmée','online');rent('v2',0,2,'Confirmée','later');rent('v2',3,6,'À traiter','online');rent('v1',5,7,'À traiter','later');rent('v2',7,9,'Confirmée','later');
 }
-const more={auto:['Vérifier la pression du nettoyeur','Préparer les kits de detailing','Inventaire hebdomadaire terminé'],beauty:['Préparer le planning des soins','Désinfecter les équipements','Inventaire des vernis terminé'],artisan:['Commander les matériaux du chantier','Contrôler les outils avant départ','Visite technique terminée'],restaurant:['Préparer la salle pour le dîner','Commander les produits frais','Inventaire boissons terminé'],rental:['Contrôler le véhicule en entretien','Préparer les documents de départ','Nettoyage du parc terminé']};
+const more={auto:['Vérifier la pression du nettoyeur','Préparer les kits de detailing','Inventaire hebdomadaire terminé'],beauty:['Préparer le planning des soins','Désinfecter les équipements','Inventaire des vernis terminé'],artisan:['Commander les matériaux du chantier','Contrôler les outils avant départ','Visite technique terminée'],restaurant:['Préparer la salle pour le dîner','Commander les produits frais','Inventaire boissons terminé'],rental:['Contrôler le véhicule en entretien','Préparer les documents de départ','Nettoyage du parc terminé'],sport:['Préparer les bilans sportifs','Renouveler les élastiques','Contrôle des équipements terminé']};
 more[s.mode].forEach((name,i)=>s.tasks.push({id:++s.taskSeq,name,due:date(i===2?-2:i+2),status:i===2?'Terminée':i===1?'À faire':'En cours'}));
 if(s.resources.length){s.resources[0].note='Inventaire fictif effectué récemment';s.resources[1].status='À commander';s.resources[1].note='Prévoir un réapprovisionnement';s.resources[2].note='Contrôle effectué — matériel prêt';}
 return s;
