@@ -1,4 +1,4 @@
-# Alizéon V0.3.0 — prototype statique
+# Alizéon V0.3.1 — prototype statique
 
 ## Tester sur PC (Windows)
 1. Extraire le ZIP.
@@ -44,3 +44,8 @@
 
 ### Contrôles V0.3.0
 - Syntaxe JS, références et liens, logique métier et parcours des cinq interfaces vérifiés dans un environnement JavaScript simulé. Tests navigateur réels (Chrome / Safari), validation mobile et statut Cloudflare à confirmer séparément. Aucun test de paiement réel.
+
+## V0.3.1 — Données fictives préremplies
+- 8 demandes exemples par métier, états variés, dates relatives au jour du test à La Réunion, historique, encaissements et remboursements cohérents. Les stocks, ressources et tâches sont également illustrés.
+- Planning organisé par date, historique distinct des prestations terminées. Les exemples bloquent les créneaux concernés, mais restent invisibles dans la liste personnelle du site client. Les nouvelles demandes sont partagées entre les deux vues.
+- Boutons de réinitialisation des exemples et test sans demandes (ressources et catalogue conservés dans leur état initial). Aucun stockage ou paiement réel.
