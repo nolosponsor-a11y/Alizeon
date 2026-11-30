@@ -1,11 +1,11 @@
-# Alizéon V0.2.0 — prototype statique
+# Alizéon V0.3.0 — prototype statique
 
 ## Tester sur PC (Windows)
 1. Extraire le ZIP.
 2. Ouvrir `index.html` dans Edge ou Chrome. Aucun npm ni installation nécessaire. Le formulaire ne transmet rien. La copie du récapitulatif dépend des autorisations du navigateur (sélection manuelle prévue en secours).
 
 ## Mettre en ligne pour tester sur iPhone
-- Utiliser Cloudflare Pages en téléversement direct d'un projet statique : créer un projet Pages, téléverser le **contenu du dossier** `Alizeon-v0.2.0` ou son ZIP (index.html doit être à la racine du site), puis déployer. Ouvrir l'URL de prévisualisation fournie sur Safari. Le site ne requiert aucune clé/API ni compilation. L'offre et les limites de l'hébergeur sont à confirmer avant mise en production.
+- Le dépôt Alizeon est relié à Cloudflare Pages (branche main). Chaque commit déclenche le déploiement du prototype. Adresse de test : https://alizeon.pages.dev. Aucun npm ni compilation.
 - GitHub peut servir à versionner le code, pas à héberger l'activité commerciale sur GitHub Pages.
 - Le prototype est public si déployé sans contrôle d'accès. `noindex` n'est pas une protection d'accès. Ne pas saisir de données personnelles. Pour un test privé, garder le site en local ou protéger le déploiement.
 
@@ -16,7 +16,7 @@
 - `assets/logo.svg` : recréation vectorielle du concept Alizés (approximation de la proposition validée, à affiner).
 - `prototype.html` : informations de test, pas des mentions légales définitives.
 
-## Périmètre et limites
+## Périmètre et limites historiques V0.2.0
 - Les quatre démonstrations sont interactives : automobile et beauté (créneaux sans chevauchement), artisanat (estimation fictive et suivi des demandes), restauration (carte filtrable, réservation et capacité simultanée fictive de 12 places). Aucune donnée n’est conservée après rechargement.
 - Administration centralisée, comptes utilisateurs, réservation réelle, paiements et e-mails non implémentés. Aucun backend, PWA installable ni service worker dans cette première version.
 - Polices système et Georgia utilisées pour éviter les dépendances externes ; les typographies définitives restent à intégrer.
@@ -33,3 +33,14 @@
 - Logo SVG restauré dans `assets/logo.svg` (recréation du concept, non fichier vectoriel officiel).
 - Cloudflare Pages : intégration GitHub, branche main, framework None, commande `exit 0`, dossier de sortie `.`.
 - Les tests navigateur V0.2.0 et le déploiement doivent être confirmés après publication.
+
+## V0.3.0 — deux expériences connectées (prototype)
+- Cinq démos métier, dont Horizon Mobilité (location de véhicules). Paramètre `?vue=entreprise` pour ouvrir l’espace de gestion directement ; bascule sans rechargement.
+- `demo-model.js` : état en mémoire, réservations, capacité, locations, devis, statuts et paiements fictifs. `demo.js` : interface des deux vues. `experience.css` : présentation et responsive.
+- Les demandes, le catalogue, les stocks et les véhicules sont fictifs. Aucun formulaire n’envoie de données, aucune carte bancaire n’est demandée, aucun paiement réel, authentification ou backend. Toutes les modifications disparaissent au rechargement.
+- Les comptes professionnels sécurisés, la gestion multi-entreprises et le tableau de bord central du propriétaire Alizéon ne sont pas encore implémentés. Les modules métier sont des prototypes et ne constituent pas une comptabilité ou un système de gestion certifié.
+
+- Onglets métier : demandes, planning, ressources, catalogue, tâches/chantiers, clients, encaissements et réglages du site. Les encaissements sur place, les paiements en ligne et remboursements sont exclusivement simulés.
+
+### Contrôles V0.3.0
+- Syntaxe JS, références et liens, logique métier et parcours des cinq interfaces vérifiés dans un environnement JavaScript simulé. Tests navigateur réels (Chrome / Safari), validation mobile et statut Cloudflare à confirmer séparément. Aucun test de paiement réel.
