@@ -68,7 +68,7 @@ function record(k,x){
  const id=x[M.primary(k)],state=x.status||x.kind;let title='',lines=[],actions=btn('Modifier','edit',id);
  switch(k){
  case 'prospects':title=x.name;lines=[x.sector,x.contact,x.email,'Relance : '+day(x.next_followup)];if(x.status==='Converti'){actions=btn('Mes clients','go','clients');lines.push('Client lié : '+cname(x.company_id));}else if(x.status!=='Perdu')actions+=btn('Convertir','convert',id,true);break;
- case 'clients':title=cname(x.company_id);lines=[company(x.company_id)?.sector,x.contact,x.email,data.sites.filter(y=>y.company_id===id).length+' site(s)'];break;
+ case 'clients':title=cname(x.company_id);lines=[company(x.company_id)?.sector,x.contact,x.email,data.sites.filter(y=>y.company_id===id).length+' site(s)'];actions+='<a class="mini" href="business-admin.html">Gérer Business ↗</a>';break;
  case 'sites':title=x.name;lines=[cname(x.company_id),'Échéance : '+day(x.due),x.url];if(x.url){try{const u=new URL(x.url);if(u.protocol==='https:'&&!u.username&&!u.password)actions+='<a class="mini" href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">Ouvrir ↗</a>';}catch{}}break;
  case 'subscriptions':title=cname(x.company_id)+' · '+x.plan;lines=[money(M.plans[x.plan])+'/mois','Échéance : '+day(x.next_due)];if(x.status==='Actif')actions+=btn('Enregistrer un paiement reçu','charge',id,true,x.next_due>M.today());break;
  case 'finance':title=x.label;lines=[day(x.entry_date),cname(x.company_id),(x.kind==='Dépense'?'− ':'+ ')+money(x.amount_cents)];if(x.subscription_id)actions='<span class="help">Écriture liée à un abonnement</span>';break;

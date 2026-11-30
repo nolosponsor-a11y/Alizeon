@@ -1,4 +1,4 @@
-# Alizéon V0.5.0 — prototype statique
+# Alizéon V0.6.0 — prototype statique
 
 ## Tester sur PC (Windows)
 1. Extraire le ZIP.
@@ -67,3 +67,14 @@
 - Les dix onglets lisent les tables réelles et enregistrent les fiches. Conversion de prospect, création/modification de client et enregistrement de paiement d’abonnement reçu hors plateforme par RPC transactionnels, contrôlés par RLS. Aucun prélèvement réel. Pas de suppression de données depuis cette interface.
 - Les six démos métier et `studio.html` restent fictifs, sans import vers la base réelle. Ne pas saisir de données réelles dans les démos.
 - Les fichiers privés, la récupération de mot de passe, MFA, la gestion des comptes professionnels, le paiement en ligne et les documents officiels restent à développer. Tests de connexion avec le vrai mot de passe et rendu PC/iPhone à réaliser par le propriétaire.
+
+
+## V0.6.0 — Alizéon Business (bêta)
+- business-admin.html : gestion des entreprises, des accès, des formules et des membres depuis Studio (même session, même onglet). Les comptes Auth existants sont rattachés par UID ; la fonction business-invite envoie une invitation après vérification serveur du rôle Studio. Ne transmettez jamais de mot de passe.
+- business.html : espace privé par entreprise, authentification, rôles dirigeant/responsable/employé (employé lecture seule), sauvegarde Supabase, actualisation manuelle. Formules : Essentiel vitrine/catalogue et messages de contact ; Pro demandes, contacts, planning, tâches ; Premium ressources métier, encaissements manuels et collaborateurs. Les formules actives d'abonnement sont synchronisées ; une formule d'accès peut être réglée sans abonnement actif. La suspension bloque les données des membres et le site public.
+- entreprise.html?site=<slug> : vitrine publiée volontairement à partir d'un brouillon et d'un instantané de prestations. Seules les données explicitement publiques sont lues par anon ; les messages Essentiel et demandes Pro/Premium arrivent en attente via business-inquiry (limite 20/h par entreprise, 3/h par e-mail, honeypot, validation). Essentiel propose aussi les coordonnées publiques et un formulaire d’information simple. Pas de réservation automatique, de paiement réel, de galerie photo, de domaine personnalisé ni de confirmation e-mail des demandes. Un filtrage anti-abus renforcé et une politique de confidentialité seront nécessaires avant ouverture commerciale.
+- Auth : ajouter https://alizeon.pages.dev/business.html?activation=1 dans Authentication > URL Configuration > Redirect URLs, et définir le Site URL sur https://alizeon.pages.dev. Vérifier l'envoi d'invitations et SMTP ; le service d'e-mail par défaut peut être limité. Le lien d'invitation permet de choisir un mot de passe. Si l'invitation échoue, créer/confirmer le compte via Authentication puis rattacher son UID. Les vrais comptes ne sont jamais générés par les tests.
+- Les migrations ont été appliquées au projet Alizéon uniquement. Les Edge Functions sont versionnées sous supabase/functions ; business-invite verify_jwt=true, business-inquiry verify_jwt=false (validation serveur et RPC réservée à service_role). Aucun secret dans le dépôt. Les six démos métier et Studio fictif sont inchangés.
+- Stockage privé de fichiers, sauvegardes exportables, MFA, récupération de mot de passe, automatisation des réservations et paiements restent à finaliser. Déploiement Cloudflare et parcours réels PC/iPhone à vérifier.
+
+- Deux réservations confirmées sur la même ressource avec des dates de début et fin ne peuvent pas se chevaucher (contrainte PostgreSQL). Ce contrôle ne constitue pas un moteur complet de disponibilités.

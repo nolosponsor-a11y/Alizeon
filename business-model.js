@@ -1,0 +1,36 @@
+'use strict';
+(function(root){
+const labels={home:'Vue générale',requests:'Demandes clients',planning:'Planning',catalog:'Prestations & tarifs',contacts:'Clients',resources:'Ressources métier',tasks:'Tâches & suivi',ledger:'Encaissements',site:'Mon site'};
+const tables={requests:'business_requests',catalog:'business_catalog',contacts:'business_contacts',resources:'business_resources',tasks:'business_tasks',ledger:'business_ledger',site:'business_site_settings',publicSite:'business_public_sites'};
+const statuses={pending:'À traiter',review:'En étude',offered:'Proposition envoyée',confirmed:'Confirmée',completed:'Terminée',rejected:'Refusée',cancelled:'Annulée',available:'Disponible',maintenance:'Entretien',unavailable:'Indisponible',todo:'À faire',doing:'En cours',done:'Terminée',receipt:'Recette',refund:'Remboursement',expense:'Dépense',booking:'Rendez-vous',rental:'Location',quote:'Devis',other:'Information'};
+const rank={Essentiel:1,Pro:2,Premium:3};
+const min={home:1,site:1,catalog:1,requests:1,planning:2,contacts:2,tasks:2,resources:3,ledger:3};
+const allowed=(plan,k)=>!!min[k]&&rank[plan]>=min[k];
+const canWrite=r=>['owner','manager','admin'].includes(r);
+const vehicle=sector=>sector==='Location automobile';
+const resourceLabel=sector=>({'Location automobile':'Parc automobile',Automobile:'Matériel & stocks',Beauté:'Équipements & stocks',Artisanat:'Matériel & chantiers',Restauration:'Salle & stocks','Sport & coaching':'Équipements sportifs'}[sector]||'Ressources métier');
+const clean=x=>String(x??'').trim();
+const required=(x,label,max=150)=>{const s=clean(x);if(!s||s.length>max)throw Error(label+' : valeur invalide.');return s;};
+const opt=(x,max=3000)=>{const s=clean(x);if(s.length>max)throw Error('Texte trop long.');return s;};
+const choice=(x,values)=>{if(!values.includes(x))throw Error('Sélection invalide.');return x;};
+const id=x=>{const s=clean(x);if(!s)return null;if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(s))throw Error('Identifiant invalide.');return s;};
+const email=x=>{const s=opt(x,254);if(s&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))throw Error('E-mail invalide.');return s;};
+function number(x,min,max,integer=false){const s=clean(x);const n=Number(s);if(!s||!Number.isFinite(n)||n<min||n>max||(integer&&!Number.isInteger(n)))throw Error('Nombre invalide.');return n;}
+function cents(x,optional=false,zero=true){const s=clean(x);if(!s&&optional)return null;if(!/^\d+(?:\.\d{1,2})?$/.test(s))throw Error('Montant invalide.');return number(Math.round(Number(s)*100),zero?0:1,100000000,true);}
+function date(x,optional=true){const s=clean(x);if(!s&&optional)return null;if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw Error('Date invalide.');return s;}
+function time(x){const s=clean(x);if(!s)return null;if(!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('Date/heure invalide.');date(s.slice(0,10),false);return new Date(s+':00+04:00').toISOString();}
+function payload(k,x,old={},sector='Autre',plan='Premium'){
+ const n=key=>clean(x[key]),note=opt(x.notes);
+ if(k==='catalog')return {name:required(x.name,'Nom'),price_cents:cents(x.price),duration_minutes:n('duration')?number(x.duration,1,10080,true):null,active:choice(x.active,['yes','no'])==='yes',details:{...old.details,notes:note}};
+ if(k==='contacts')return {name:required(x.name,'Nom'),email:email(x.email)||null,phone:opt(x.phone,40)||null,notes:note};
+ if(k==='tasks')return {label:required(x.label,'Tâche'),due:date(x.due),status:choice(x.status,['todo','doing','done']),notes:note};
+ if(k==='resources'){const details={...old.details,notes:note};if(vehicle(sector)){Object.assign(details,{plate:opt(x.plate,30),km:number(x.km,0,2000000,true),maintenance:date(x.maintenance),insurance:date(x.insurance),year:n('year')?number(x.year,1900,2100,true):null});}else details.unit=opt(x.unit,40);return {name:required(x.name,'Nom'),kind:vehicle(sector)?'vehicle':required(x.kind,'Type',80),quantity:vehicle(sector)?1:number(x.quantity,0,1000000),status:choice(x.status,['available','maintenance','unavailable']),details};}
+ if(k==='requests'&&plan==='Essentiel'){if(old.kind!=='other'||old.details?.source!=='public_site')throw Error('Message non accessible.');return {status:choice(x.status,['pending','review','completed','rejected']),details:{...old.details,notes:note}};}
+ if(k==='requests'){const starts_at=time(x.starts_at),ends_at=time(x.ends_at);if(ends_at&&(!starts_at||ends_at<=starts_at))throw Error('La fin doit suivre le début.');const o={label:required(x.label,'Objet'),kind:choice(x.kind,['other','quote','booking','rental']),status:choice(x.status,['pending','review','offered','confirmed','completed','rejected','cancelled']),starts_at,ends_at,amount_cents:cents(x.amount,true),contact_id:id(x.contact_id),catalog_id:id(x.catalog_id),details:{...old.details,notes:note}};if(allowed(plan,'resources'))o.resource_id=id(x.resource_id);return o;}
+ if(k==='ledger')return {kind:choice(x.kind,['receipt','refund','expense']),amount_cents:cents(x.amount,false,false),entry_date:date(x.entry_date,false),request_id:id(x.request_id),method:'manual',notes:note};
+ if(k==='site')return {headline:required(x.headline,'Titre'),description:opt(x.description),configuration:{contact_email:email(x.contact_email),contact_phone:opt(x.contact_phone,40),theme:choice(x.theme,['forest','rose','ocean','sand'])}};
+ throw Error('Rubrique inconnue.');
+}
+function stats(data){const requests=data.requests||[],ledger=data.ledger||[];return {pending:requests.filter(r=>['pending','review'].includes(r.status)).length,confirmed:requests.filter(r=>r.status==='confirmed').length,contacts:(data.contacts||[]).length,resources:(data.resources||[]).length,net:ledger.reduce((n,r)=>n+(r.kind==='receipt'?r.amount_cents:-r.amount_cents),0)};}
+root.ABModel={labels,tables,statuses,allowed,canWrite,vehicle,resourceLabel,payload,stats,date,time,cents};
+})(globalThis);
