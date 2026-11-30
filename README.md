@@ -1,4 +1,4 @@
-# Alizéon V0.3.1 — prototype statique
+# Alizéon V0.4.0 — prototype statique
 
 ## Tester sur PC (Windows)
 1. Extraire le ZIP.
@@ -49,3 +49,11 @@
 - 8 demandes exemples par métier, états variés, dates relatives au jour du test à La Réunion, historique, encaissements et remboursements cohérents. Les stocks, ressources et tâches sont également illustrés.
 - Planning organisé par date, historique distinct des prestations terminées. Les exemples bloquent les créneaux concernés, mais restent invisibles dans la liste personnelle du site client. Les nouvelles demandes sont partagées entre les deux vues.
 - Boutons de réinitialisation des exemples et test sans demandes (ressources et catalogue conservés dans leur état initial). Aucun stockage ou paiement réel.
+
+## V0.4.0 — Alizéon Studio
+- `studio.html`, `studio.css`, `studio-model.js`, `studio.js` : prototype d’administration centralisée, accessible depuis le pied de page du site public.
+- 10 rubriques : tableau de bord, prospects, clients, sites, abonnements, finances, planning, assistance, documents et paramètres. Exemples fictifs liés, ajout/modification, filtres, conversion prospect, suivi d’échéances, encaissement simulé, prévisualisation et téléchargement texte de documents fictifs.
+- Les 5 démonstrations métier V0.3.1 et leurs scripts restent inchangés. Les liens depuis Mes sites ouvrent les démos, ne créent pas de véritables sites.
+- Aucun compte, contrôle d’accès, paiement réel, backend, stockage persistant ni facture officielle. Le prototype est public : utiliser uniquement des informations fictives. Les données se réinitialisent au rechargement.
+
+- Les exemples incluent deux échéances à encaisser immédiatement. Un paiement d’abonnement simulé crée une opération liée, avance l’échéance et empêche un doublon sur la même période.
