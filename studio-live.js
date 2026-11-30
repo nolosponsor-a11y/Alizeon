@@ -11,7 +11,7 @@ const status=(message,error=false,where='live-status')=>{const el=$(where);el.te
 const err=e=>e?.message||'Une erreur est survenue.';
 const result=r=>{if(r.error)throw r.error;return r.data;};
 function setBusy(v){busy=v;content.classList.toggle('live-busy',v);$('live-refresh').disabled=v;$('login-submit').disabled=v;const b=$('live-save');if(b)b.disabled=v;}
-function lock(message='',error=false){epoch++;user=null;data=null;edit=null;content.replaceChildren();nav.replaceChildren();$('live-email').textContent='';if(dialog.open)dialog.close();dc.replaceChildren();privateView.hidden=true;login.hidden=false;$('login-password').value='';setBusy(false);status(message,error,'login-status');}
+function lock(message='',error=false){epoch++;user=null;data=null;edit=null;content.replaceChildren();nav.replaceChildren();$('live-email').textContent='';if(dialog.open)dialog.close();dc.replaceChildren();privateView.hidden=true;login.hidden=false;$('login-password').value='';setBusy(false);status(message,error,'login-status');globalThis.AlizeonUX?.finish();}
 const btn=(label,action,id='',primary=false,disabled=false)=>'<button type="button" class="'+(primary?'primary':'mini')+'" data-action="'+action+'" data-id="'+esc(id)+'"'+(disabled?' disabled':'')+'>'+esc(label)+'</button>';
 const heading=(name,desc,action='')=>'<div class="heading live-heading"><div><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div>'+action+'</div>';
 const tag=t=>'<span class="tag '+(['Actif','En ligne','Terminé','Résolu','Prêt','Converti','Recette'].includes(t)?'good':'warn')+'">'+esc(t)+'</span>';
@@ -23,7 +23,7 @@ const company=id=>data.companies.find(c=>c.id===id);
 const cname=id=>company(id)?.name||'Alizéon / interne';
 const client=id=>data.clients.find(c=>c.company_id===id);
 const rec=(k,id)=>data[k].find(r=>String(r[M.primary(k)])===String(id));
-const go=t=>{if(!tabs.some(x=>x[0]===t)||!data||busy)return;tab=t;filter='Tous';search='';status('');render();window.scrollTo(0,0);};
+const go=t=>{if(!tabs.some(x=>x[0]===t)||!data||busy)return;tab=t;globalThis.AlizeonUX?.write('studio-tab:'+user.id,t);filter='Tous';search='';status('');render();window.scrollTo(0,0);};
 async function authorize(){
  const u=result(await sb.auth.getUser()).user;
  if(!u||!u.email_confirmed_at||u.is_anonymous)throw Error('Compte non autorisé.');
@@ -44,10 +44,10 @@ async function load(){
  user=u;data=next;
 }
 async function enter(){
- const token=++epoch;setBusy(true);status('Vérification de la connexion…',false,'login-status');
- try{await load();if(token!==epoch)return;tab='home';filter='Tous';search='';login.hidden=true;privateView.hidden=false;$('login-password').value='';$('live-email').textContent=user.email;render();status('Données chargées depuis Supabase.');}
+ const token=++epoch;globalThis.AlizeonUX?.start();setBusy(true);status('Vérification de la connexion…',false,'login-status');
+ try{await load();if(token!==epoch)return;const saved=globalThis.AlizeonUX?.read('studio-tab:'+user.id);tab=tabs.some(x=>x[0]===saved)?saved:'home';filter='Tous';search='';login.hidden=true;privateView.hidden=false;$('login-password').value='';$('live-email').textContent=user.email;render();status('Données chargées depuis Supabase.');}
  catch(e){if(token===epoch){lock(err(e),true);try{await sb.auth.signOut({scope:'local'});}catch{}}}
- finally{if(token===epoch)setBusy(false);}
+ finally{if(token===epoch)setBusy(false);globalThis.AlizeonUX?.finish();}
 }
 async function refresh(){
  if(busy||!user)return;const token=epoch;setBusy(true);status('Actualisation…');
@@ -159,8 +159,8 @@ content.addEventListener('change',e=>{if(e.target.id==='live-filter'&&!busy){fil
 dc.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='live-form'||!edit||busy||!e.target.reportValidity())return;const {k,id}=edit,raw=Object.fromEntries(new FormData(e.target));mutation(()=>save(k,id,raw),'Fiche enregistrée dans Supabase.',true);});
 content.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='live-settings'||busy)return;const raw=Object.fromEntries(new FormData(e.target));mutation(()=>save('settings',1,raw),'Paramètres enregistrés.');});
 dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-if(!globalThis.supabase?.createClient){status('Bibliothèque de connexion indisponible. Actualisez en ligne.',true,'login-status');$('login-submit').disabled=true;return;}
+if(!globalThis.supabase?.createClient){status('Bibliothèque de connexion indisponible. Actualisez en ligne.',true,'login-status');$('login-submit').disabled=true;globalThis.AlizeonUX?.finish();return;}
 sb=globalThis.supabase.createClient('https://cwahvlahpfnpdkxwptju.supabase.co','sb_publishable_BkOw4KC3S2G7gSWMxxuqow_StIMkYlT',{auth:{storage:sessionStorage,storageKey:'alizeon-studio-live-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')lock('Vous êtes déconnecté.');else if(user&&session?.user?.id!==user.id)lock('Session modifiée. Reconnectez-vous.',true);});
-(async()=>{try{const session=result(await sb.auth.getSession()).session;if(session)await enter();}catch{lock('Session indisponible. Reconnectez-vous.',true);}})();
+(async()=>{try{const session=result(await sb.auth.getSession()).session;if(session)await enter();}catch{lock('Session indisponible. Reconnectez-vous.',true);}finally{globalThis.AlizeonUX?.finish();}})();
 })();

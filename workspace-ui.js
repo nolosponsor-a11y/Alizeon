@@ -1,0 +1,22 @@
+'use strict';
+(function(){
+const $=id=>document.getElementById(id);let timer;
+function finish(){clearTimeout(timer);const l=$('alizeon-loader');if(l)l.hidden=true;document.body.removeAttribute('aria-busy');}
+function start(){const l=$('alizeon-loader');if(l){l.hidden=false;document.body.setAttribute('aria-busy','true');clearTimeout(timer);timer=setTimeout(finish,20000);}}
+const read=k=>{try{return sessionStorage.getItem('alizeon-ui-v1:'+k);}catch{return null;}};
+const write=(k,v)=>{try{sessionStorage.setItem('alizeon-ui-v1:'+k,v);}catch{}};
+globalThis.AlizeonUX={start,finish,read,write};
+if($('alizeon-loader'))start();
+const side=document.querySelector('.sidebar');
+if(!side)return;
+const btn=document.createElement('button');btn.type='button';btn.className='menu-ws';btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-label','Ouvrir les rubriques');
+const text=document.createElement('span');text.textContent='Menu';btn.append(document.createTextNode('☰ '),text);
+side.insertBefore(btn,side.querySelector('.side-label')||side.querySelector('nav')||side.firstChild);
+function sync(){const current=side.querySelector('nav [aria-current="page"]');text.textContent=current?.textContent?.trim()||'Menu';}
+function close(){side.classList.remove('ws-open');btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-label','Ouvrir les rubriques');}
+btn.addEventListener('click',()=>{const v=side.classList.toggle('ws-open');btn.setAttribute('aria-expanded',String(v));btn.setAttribute('aria-label',v?'Fermer les rubriques':'Ouvrir les rubriques');});
+side.addEventListener('click',e=>{if(e.target.closest('nav button,nav a,.workspace-shortcuts a,.side-bottom a'))close();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+const nav=side.querySelector('nav');if(nav&&globalThis.MutationObserver)new MutationObserver(sync).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current']});
+sync();
+})();

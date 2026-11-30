@@ -1,0 +1,1 @@
+grant update(layout,eyebrow,cta_label) on public.business_public_sites to authenticated;

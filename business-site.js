@@ -6,9 +6,9 @@ let sb=null,submitting=false;
 function node(tag,text){const n=document.createElement(tag);if(text!=null)n.textContent=String(text);return n;}
 async function init(){
  if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length>100){setStatus('Site introuvable.',true);return;}
- try{sb=A.anonymous();const s=result(await sb.from('business_public_sites').select('slug,title,description,contact_email,contact_phone,theme,services,published,inquiries_enabled').eq('slug',slug).eq('published',true).maybeSingle());
+ try{sb=A.anonymous();const s=result(await sb.from('business_public_sites').select('slug,title,description,contact_email,contact_phone,theme,services,published,inquiries_enabled,layout,eyebrow,cta_label').eq('slug',slug).eq('published',true).maybeSingle());
  if(!s){setStatus('Ce site n’est pas publié ou n’est plus disponible.',true);return;}
- $('site-title').textContent=s.title;$('site-description').textContent=s.description||'';document.title=s.title+' — Site professionnel';if(['forest','rose','ocean','sand'].includes(s.theme))document.body.dataset.theme=s.theme;
+ $('site-title').textContent=s.title;$('public-brand').textContent=s.title;$('public-contact').hidden=false;$('public-eyebrow').textContent=s.eyebrow||'SITE PROFESSIONNEL';$('public-cta').textContent=(s.cta_label||'Nous contacter')+' ↗';if(['classic','editorial','showcase','compact'].includes(s.layout))document.body.dataset.layout=s.layout;$('site-description').textContent=s.description||'';document.title=s.title+' — Site professionnel';if(['forest','rose','ocean','sand'].includes(s.theme))document.body.dataset.theme=s.theme;
  for(const x of Array.isArray(s.services)?s.services.slice(0,100):[]){if(typeof x.name!=='string'||!Number.isInteger(x.price_cents)||x.price_cents<0)continue;const a=node('article');a.className='panel';a.append(node('h3',x.name),node('p',money(x.price_cents)+(Number.isInteger(x.duration_minutes)&&x.duration_minutes>0?' · '+x.duration_minutes+' min':'')));$('site-services').append(a);}
  if(!$('site-services').children.length)$('site-services').append(node('p','Contactez l’entreprise pour connaître ses prestations.'));
  if(typeof s.contact_email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.contact_email)){const a=node('a','Envoyer un e-mail');a.href='mailto:'+s.contact_email;$('site-links').append(a);}

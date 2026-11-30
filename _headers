@@ -45,3 +45,16 @@
   Referrer-Policy: no-referrer
 /studio-stripe.js
   Cache-Control: no-cache
+
+/company-billing.html
+  Cache-Control: no-store
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+/company-billing
+  Cache-Control: no-store
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+/workspace-ui.js
+  Cache-Control: no-cache
+/workspace-ui.css
+  Cache-Control: no-cache
