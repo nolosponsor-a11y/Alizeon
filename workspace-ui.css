@@ -119,3 +119,8 @@ body[data-workspace] .login-card{padding:22px}
 .company-tabs{display:flex;flex-wrap:wrap;gap:.45rem;margin:1rem 0 1.4rem}.company-tabs button{min-height:44px;flex:1 1 110px}.company-tabs button[aria-current="page"]{background:var(--ws-accent,#315647);color:#fff;border-color:transparent}.company-search{display:block;margin:1.2rem 0}.company-search input{display:block;width:100%;margin-top:.4rem;font-size:16px;min-height:44px}#work-content [hidden]{display:none!important}.login-card>button.secondary{margin:.75rem 0 0;min-height:44px}.login-card>button.secondary[hidden]{display:none!important}
 
 .public-copy p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}.public-copy[hidden]{display:none!important}
+
+.site-image-input img{display:block;max-width:100%;max-height:160px;object-fit:contain;margin:.5rem 0;border-radius:8px}.site-image-input span{font-size:.8rem}#site-logo{width:44px;height:44px;object-fit:contain;border-radius:8px;margin-right:.5rem}#site-hero-image{width:100%;max-height:380px;object-fit:cover;border-radius:10px;margin-bottom:1.2rem}#site-logo[hidden],#site-hero-image[hidden]{display:none!important}.public-top{flex-wrap:wrap}.public-business[data-layout=compact] #site-hero-image{max-height:220px}.public-business[data-layout=editorial] #site-hero-image{border-radius:0}
+
+#pwa-apply[hidden],#backup-create[hidden],#backup-report[hidden],#notify-view[hidden]{display:none!important}
+#backup-create label,#backup-inspect label{display:block;margin:.75rem 0}#backup-create input,#backup-inspect input{display:block;width:100%;margin-top:.35rem;box-sizing:border-box;font-size:16px;min-height:44px}#notify-unread{width:auto;min-height:0}#notify-status,#backup-status{overflow-wrap:anywhere}

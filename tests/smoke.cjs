@@ -39,5 +39,30 @@ function runModels(sources){
  check('Démo : sélection → réservation',pages[0].hidden&&pages[1].hidden&&!pages[2].hidden);
  return checks;
 }
-const root=path.resolve(__dirname,'..');const sources=Object.fromEntries(["business-model.js","demo-model.js","studio-live-model.js","demo-v8.js"].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')]));
-const checks=runModels(sources);for(const line of checks)console.log('OK '+line);console.log(checks.length+' tests réussis');
+function runNew(sources){
+ const checks=[];function check(name,condition){if(!condition)throw Error('ÉCHEC : '+name);checks.push(name)}
+ function rejected(name,fn){let failed=false;try{fn()}catch{failed=true}check(name,failed)}
+ function get(file,key){const root={};new Function('globalThis',sources[file])(root);return root[key]}
+ const T=get('workspace-tools.js','AlizeonTools'),B=get('business-model.js','ABModel');
+ const day='2026-12-01',events=T.alerts({tasks:[{id:'a',label:'À faire',due:'2026-12-02',status:'todo'},{id:'b',label:'Terminé',due:'2026-12-01',status:'done'},{id:'c',label:'Plus tard',due:'2026-12-10',status:'todo'},{id:'d',label:'En retard',due:'2026-11-30',status:'doing'}],requests:[{id:'r',label:'Rendez-vous',status:'confirmed',starts_at:'2026-12-01T22:00:00Z'}]},'business','c1',day);
+ check('Notifications : échéances et exclusions',events.length===3&&events.some(x=>x.key==='business:c1:task:a:2026-12-02')&&!events.some(x=>x.key.includes(':b:')||x.key.includes(':c:')));
+ check('Notifications : priorité',events[0].urgent&&events[0].key.includes(':d:'));
+ check('Notifications : heure Réunion',events.some(x=>x.key.includes('appointment:r')&&x.when==='2026-12-02'));
+ check('Notifications : espace distinct',T.alerts({tasks:[{id:'a',due:day,status:'todo'}]},'business','c2',day)[0].key.startsWith('business:c2:'));
+ const studio=T.alerts({prospects:[{id:'p',name:'Test',status:'À contacter',next_followup:day}],support:[{id:'s',status:'Ouvert',priority:'Haute'}]},'studio','',day);check('Notifications Studio',studio.length===3&&studio[0].urgent);
+ for(const sector of ['Automobile','Beauté','Artisanat','Restauration','Location automobile','Sport & coaching']){const fields=B.sectorFields(sector,'requests'),x={label:'Test',kind:'booking',status:'pending'},old={details:{source:'public_site',message:'Conservé'}};for(const [k,l,t] of fields)x[k]=t==='number'?'2':t==='date'?day:'Exemple';const y=B.payload('requests',x,old,sector,'Premium');check('Champs métier '+sector,fields.length>0&&y.details.message==='Conservé'&&fields.every(([k,l,t])=>y.details[k]===(t==='number'?2:t==='date'?day:'Exemple')))}
+ rejected('Couverts invalides',()=>B.payload('requests',{label:'Test',kind:'booking',status:'pending',party:'0'}, {},'Restauration','Premium'));
+ check('Contact enrichi sans perte',B.payload('contacts',{name:'Test',vehicle_plate:'AB-123-CD'},{details:{prior:'ok'}},'Automobile').details.prior==='ok');
+ const pdf=T.draftPDF({kind:'Devis',label:'Essai (é)',company:'Test',date:'01/12/2026',status:'Brouillon',amount:'29,90 €',notes:'Long '.repeat(400)});
+ const xref=Number(pdf.match(/startxref\n(\d+)/)[1]);check('PDF : structure et index',pdf.startsWith('%PDF-1.4')&&pdf.slice(xref,xref+4)==='xref'&&pdf.includes('/Count 2'));
+ check('PDF : offsets cohérents',pdf.slice(xref).split('\n').slice(3).filter(l=>/^\d{10} 00000 n/.test(l)).every((l,i)=>pdf.slice(Number(l.slice(0,10))).startsWith((i+1)+' 0 obj')));
+ check('Image JPEG bornée',T.validImage('data:image/jpeg;base64,/9j/2Q==',40000)&&!T.validImage('data:image/svg+xml;base64,AAAA',40000)&&!T.validImage('data:image/jpeg;base64,'+'A'.repeat(40001),40000));
+ const tables=Object.fromEntries(['companies','company_members','studio_admins','studio_settings','studio_prospects','studio_clients','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_ledger','business_public_sites','business_requests','business_resources','business_site_change_requests','business_site_settings','business_site_revisions','business_tasks','alizeon_audit_log'].map(k=>[k,[]]));tables.companies=[{id:'c1'}];tables.business_contacts=[{id:'a',company_id:'c1'}];tables.business_requests=[{id:'r',company_id:'c1',contact_id:'a'}];const sample={format:'alizeon-data-export-v2',exported_at:'2026-12-01T10:00:00Z',tables};
+ check('Sauvegarde : références valides',T.inspectSnapshot(sample).errors.length===0);
+ tables.business_requests[0].contact_id='absent';check('Sauvegarde : référence orpheline détectée',T.inspectSnapshot(sample).errors.length>0);tables.business_requests[0].contact_id='a';
+ rejected('Sauvegarde : format étranger refusé',()=>T.inspectSnapshot({...sample,format:'other'}));
+ return {checks,sample};
+}
+const root=path.resolve(__dirname,'..');const sources=Object.fromEntries(["business-model.js","demo-model.js","studio-live-model.js","demo-v8.js","workspace-tools.js"].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')]));
+const first=runModels(sources),next=runNew(sources);const checks=[...first,...next.checks];for(const line of checks)console.log('OK '+line);
+(async()=>{globalThis.crypto=require('node:crypto').webcrypto;const r={};new Function('globalThis',sources['workspace-tools.js'])(r);const T=r.AlizeonTools,password='Test-local-2026-Only';const bytes=await T.encryptSnapshot(next.sample,password);const restored=await T.decryptSnapshot(bytes,password);if(JSON.stringify(restored)!==JSON.stringify(next.sample))throw Error('ÉCHEC chiffrement');let refused=false;try{await T.decryptSnapshot(bytes,'Mot-de-passe-invalide')}catch{refused=true}if(!refused)throw Error('ÉCHEC mot de passe');bytes[bytes.length-1]^=1;refused=false;try{await T.decryptSnapshot(bytes,password)}catch{refused=true}if(!refused)throw Error('ÉCHEC intégrité');console.log('OK sauvegarde chiffrée, mot de passe erroné et altération refusés');console.log((checks.length+3)+' tests réussis');})().catch(e=>{console.error(e);process.exitCode=1});

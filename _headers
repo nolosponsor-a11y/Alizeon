@@ -78,3 +78,23 @@
   X-Robots-Tag: noindex, nofollow
 /studio.webmanifest
   Cache-Control: no-cache
+
+/notifications
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+/notifications.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+/backup
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+/backup.html
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
+/studio-sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/offline-studio.html
+  X-Robots-Tag: noindex, nofollow

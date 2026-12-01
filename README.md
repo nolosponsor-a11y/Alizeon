@@ -85,3 +85,7 @@ Voir [docs/v0.8-release.md](docs/v0.8-release.md). Aucun lancement commercial ni
 
 ## Simulation Stripe des droits (V0.9 bêta)
 Mode facultatif par entreprise, désactivé par défaut. Les événements signés et la consultation Stripe rapprochent l’état de l’abonnement de test avec les accès métier. Voir docs/stripe-entitlements-test.md. Aucun paiement réel.
+
+
+## V0.9.1 bêta privée
+Voir [les nouveautés et limites](docs/v0.9.1-release.md). Tests : `node tests/smoke.cjs`.
