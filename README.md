@@ -82,3 +82,6 @@
 
 ## V0.8.0 — Bêta de fiabilisation et personnalisation
 Voir [docs/v0.8-release.md](docs/v0.8-release.md). Aucun lancement commercial ni paiement réel. Tests de non-régression : `node tests/smoke.cjs`.
+
+## Simulation Stripe des droits (V0.9 bêta)
+Mode facultatif par entreprise, désactivé par défaut. Les événements signés et la consultation Stripe rapprochent l’état de l’abonnement de test avec les accès métier. Voir docs/stripe-entitlements-test.md. Aucun paiement réel.

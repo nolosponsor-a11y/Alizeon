@@ -22,7 +22,7 @@ Deno.serve(async req=>{
  const raw=await req.text();if(raw.length>1500)return reply({error:"Requête trop longue."},400);
  const b=JSON.parse(raw);
  if(!uuid.test(b.company_id)||!["overview","checkout","cancel","resume"].includes(b.action))return reply({error:"Requête invalide."},400);
- const [ar,cr]=await Promise.all([caller.from("studio_admins").select("user_id").eq("user_id",user.id).maybeSingle(),caller.from("companies").select("id,status,business_plan").eq("id",b.company_id).maybeSingle()]);
+ const [ar,cr]=await Promise.all([caller.from("studio_admins").select("user_id").eq("user_id",user.id).maybeSingle(),caller.from("companies").select("id,status,business_plan,stripe_test_managed").eq("id",b.company_id).maybeSingle()]);
  const admin=!ar.error&&ar.data?.user_id===user.id,c=cr.data;
  if(cr.error||!c||c.status==="archived")return reply({error:"Entreprise inaccessible."},403);
  if(!admin){
@@ -44,13 +44,20 @@ Deno.serve(async req=>{
  const link=await server.from("alizeon_stripe_test_company_billing").select("checkout_id,plan").eq("company_id",c.id).maybeSingle();
  if(link.error)throw Error("db");
  let session:any=null,sub:any=null,invoices:any[]=[];let moreInvoices=false;let paidBefore=false;
- const old=link.data;
+ const old=link.data;let observedAt=new Date().toISOString();
+ const statusOf=(s:any,v:any)=>["active","trialing","past_due","unpaid","canceled","incomplete","incomplete_expired","paused"].includes(v?.status)?v.status:s?.status==="expired"?"expired":"pending";
+ const periodOf=(v:any)=>v?.items?.data?.[0]?.current_period_end??v?.current_period_end??null;
+function exactMonthlyPrice(v:any,plan:string){const prices:Record<string,[string,number]>={Essentiel:["price_1UhXmdAQIXYFYxdMJ7yO8z48",2990],Pro:["price_1UhXmnAQIXYFYxdMVoBMP87R",4990],Premium:["price_1UhXmsAQIXYFYxdM71UQxPQR",7990]};const expected=prices[plan],items=v?.items?.data,i=items?.[0],price=i?.price;return !!expected&&Array.isArray(items)&&items.length===1&&v?.items?.has_more!==true&&i.quantity===1&&price?.id===expected[0]&&price?.unit_amount===expected[1]&&price?.currency==="eur"&&price?.recurring?.interval==="month"&&price?.recurring?.interval_count===1;}
+ const isPaid=(s:any,v:any,plan:string)=>s?.payment_status==="paid"&&exactMonthlyPrice(v,plan);
+ async function sync(id:string,plan:string,s:any,v:any){const period=periodOf(v),status=statusOf(s,v),paid=isPaid(s,v,plan);const rr=await server.rpc("alizeon_sync_test_entitlement",{p_company:c.id,p_checkout:id,p_plan:plan,p_status:status,p_paid:paid,p_period_end:Number.isSafeInteger(period)?new Date(period*1000).toISOString():null,p_observed:observedAt});if(rr.error)throw Error("db");}
+ const eligible=(s:any,v:any)=>statusOf(s,v)==="active"&&isPaid(s,v,old?.plan??c.business_plan)&&Number(periodOf(v))*1000>Date.now();
  if(old){
  session=await stripe("checkout/sessions/"+old.checkout_id+"?expand%5B%5D=subscription&expand%5B%5D=invoice");
  if(session.livemode!==false||session.id!==old.checkout_id||session.metadata?.company_id!==c.id||session.metadata?.purpose!=="company_test"||session.metadata?.plan!==old.plan)throw Error("association");
  sub=session.subscription;
  if(sub&&(typeof sub!=="object"||sub.livemode!==false||sub.metadata?.company_id!==c.id||sub.metadata?.purpose!=="company_test"||sub.metadata?.plan!==old.plan))throw Error("association");
  }
+ if(old)await sync(old.checkout_id,old.plan,session,sub);
  if(sub){const list=await stripe("invoices?subscription="+encodeURIComponent(sub.id)+"&limit=100");if(!Array.isArray(list.data)||list.data.some((i:any)=>i.livemode!==false))throw Error("mode");invoices=list.data.map((i:any)=>({id:i.id,number:i.number,status:i.status,amount_paid:i.amount_paid,amount_due:i.amount_due,amount_remaining:i.amount_remaining,currency:i.currency,created:i.created}));moreInvoices=list.has_more===true;}
  const history=await server.from("alizeon_stripe_test_billing_history").select("checkout_id,plan").eq("company_id",c.id).order("archived_at",{ascending:false}).limit(21);
  if(history.error)throw Error("db");if(history.data.length>20)moreInvoices=true;
@@ -58,7 +65,7 @@ Deno.serve(async req=>{
  paidBefore=session?.payment_status==="paid"||previous.some(h=>h.paid);
  for(const h of previous){moreInvoices=moreInvoices||h.list.has_more===true;invoices.push(...h.list.data.map((i:any)=>({id:i.id,number:i.number,status:i.status,amount_paid:i.amount_paid,amount_due:i.amount_due,amount_remaining:i.amount_remaining,currency:i.currency,created:i.created})));}
  invoices=Array.from(new Map(invoices.map(i=>[i.id,i])).values()).sort((a,b)=>b.created-a.created);if(invoices.length>100)moreInvoices=true;invoices=invoices.slice(0,100);
- const pack=()=>({mode:"test",plan:old?.plan??c.business_plan,linked:!!old,setup_due:!paidBefore,checkout_total:session?.amount_total??null,checkout_status:session?.status??null,payment_status:session?.payment_status??null,checkout_url:session?.status==="open"&&validURL(session.url)?session.url:null,subscription:sub?{status:sub.status,cancel_at_period_end:sub.cancel_at_period_end===true,period_end:sub.items?.data?.[0]?.current_period_end??sub.current_period_end??null}:null,invoice:session?.invoice&&typeof session.invoice==="object"?{status:session.invoice.status,amount_paid:session.invoice.amount_paid,currency:session.invoice.currency}:null,invoices,more_invoices:moreInvoices,can_create:admin&&c.status==="active"&&(!old||session?.status==="expired"||sub?.status==="canceled"||sub?.status==="incomplete_expired")});
+ const pack=()=>({mode:"test",plan:old?.plan??c.business_plan,access_managed:c.stripe_test_managed===true,test_access:eligible(session,sub),business_plan:c.stripe_test_managed&&eligible(session,sub)?old?.plan:c.business_plan,linked:!!old,setup_due:!paidBefore,checkout_total:session?.amount_total??null,checkout_status:session?.status??null,payment_status:session?.payment_status??null,checkout_url:session?.status==="open"&&validURL(session.url)?session.url:null,subscription:sub?{status:sub.status,cancel_at_period_end:sub.cancel_at_period_end===true,period_end:sub.items?.data?.[0]?.current_period_end??sub.current_period_end??null}:null,invoice:session?.invoice&&typeof session.invoice==="object"?{status:session.invoice.status,amount_paid:session.invoice.amount_paid,currency:session.invoice.currency}:null,invoices,more_invoices:moreInvoices,can_create:admin&&c.status==="active"&&(!old||session?.status==="expired"||sub?.status==="canceled"||sub?.status==="incomplete_expired")});
  if(b.action==="overview")return reply(pack());
  if(b.action==="checkout"){
  if(old&&session?.status==="open"){
@@ -71,16 +78,19 @@ Deno.serve(async req=>{
  // Same company + generation + plan yields same Checkout on concurrent retries.
  if(paidBefore){params.delete("line_items[1][price]");params.delete("line_items[1][quantity]");}
  if(history.data.length>20&&!paidBefore)return reply({error:"Historique volumineux : vérifiez les frais de création dans Stripe avant de renouveler."},409);
+ observedAt=new Date().toISOString();
  const s=await stripe("checkout/sessions",params,"alizeon-company-"+c.id+"-"+(old?.checkout_id??"first")+"-"+plan);
  if(s.livemode!==false||!s.id?.startsWith("cs_test_")||!validURL(s.url))throw Error("mode");
  const values={checkout_id:s.id,plan,updated_at:new Date().toISOString()};
  const w=old?await server.from("alizeon_stripe_test_company_billing").update(values).eq("company_id",c.id).eq("checkout_id",old.checkout_id).select("checkout_id").maybeSingle():await server.from("alizeon_stripe_test_company_billing").insert({...values,company_id:c.id}).select("checkout_id").maybeSingle();
  if(w.error||w.data?.checkout_id!==s.id)return reply({error:"Le lien a changé ou n'a pas été enregistré. Actualisez avant de réessayer."},409);
- return reply({mode:"test",plan,linked:true,setup_due:!paidBefore,checkout_total:s.amount_total??null,checkout_status:s.status,payment_status:s.payment_status,checkout_url:s.url,subscription:null,invoice:null,invoices,more_invoices:moreInvoices,can_create:false});
+ await sync(s.id,plan,s,null);
+ return reply({mode:"test",plan,access_managed:c.stripe_test_managed===true,test_access:false,business_plan:c.business_plan,linked:true,setup_due:!paidBefore,checkout_total:s.amount_total??null,checkout_status:s.status,payment_status:s.payment_status,checkout_url:s.url,subscription:null,invoice:null,invoices,more_invoices:moreInvoices,can_create:false});
  }
  if(!old||!sub||!["active","trialing","past_due"].includes(sub.status)||!uuid.test(b.request_id)||!/^sub_[A-Za-z0-9]{1,120}$/.test(sub.id))return reply({error:"Abonnement test non éligible."},400);
+ observedAt=new Date().toISOString();
  const updated=await stripe("subscriptions/"+sub.id,new URLSearchParams({cancel_at_period_end:b.action==="cancel"?"true":"false"}),"alizeon-company-"+c.id+"-"+b.action+"-"+b.request_id);
  if(updated.livemode!==false)throw Error("mode");
- sub=updated;return reply(pack());
+ sub=updated;await sync(old.checkout_id,old.plan,session,sub);return reply(pack());
  }catch(e){console.error("company billing failure",e instanceof Error&&["stripe","association","db","mode","plan"].includes(e.message)?e.message:"request");return reply({error:"Facturation de test indisponible. Actualisez ou contactez Alizéon."},502);}
 });
