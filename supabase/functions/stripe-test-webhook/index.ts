@@ -84,6 +84,6 @@ Deno.serve(async (req: Request) => {
     if (!result.ok) { console.error("stripe test journal insert failed",result.status); return json(503,{error:"journal_unavailable"}); }
     return json(200,{received:true});
   } catch {
-    return json(400,{error:"invalid_request"});
+    return json(503,{error:"processing_unavailable"});
   }
 });

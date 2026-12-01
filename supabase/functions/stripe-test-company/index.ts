@@ -43,7 +43,7 @@ Deno.serve(async req=>{
  const server=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  const link=await server.from("alizeon_stripe_test_company_billing").select("checkout_id,plan").eq("company_id",c.id).maybeSingle();
  if(link.error)throw Error("db");
- let session:any=null,sub:any=null,invoices:any[]=[];let moreInvoices=false;
+ let session:any=null,sub:any=null,invoices:any[]=[];let moreInvoices=false;let paidBefore=false;
  const old=link.data;
  if(old){
  session=await stripe("checkout/sessions/"+old.checkout_id+"?expand%5B%5D=subscription&expand%5B%5D=invoice");
@@ -52,7 +52,13 @@ Deno.serve(async req=>{
  if(sub&&(typeof sub!=="object"||sub.livemode!==false||sub.metadata?.company_id!==c.id||sub.metadata?.purpose!=="company_test"||sub.metadata?.plan!==old.plan))throw Error("association");
  }
  if(sub){const list=await stripe("invoices?subscription="+encodeURIComponent(sub.id)+"&limit=100");if(!Array.isArray(list.data)||list.data.some((i:any)=>i.livemode!==false))throw Error("mode");invoices=list.data.map((i:any)=>({id:i.id,number:i.number,status:i.status,amount_paid:i.amount_paid,amount_due:i.amount_due,amount_remaining:i.amount_remaining,currency:i.currency,created:i.created}));moreInvoices=list.has_more===true;}
- const pack=()=>({mode:"test",plan:old?.plan??c.business_plan,linked:!!old,checkout_status:session?.status??null,payment_status:session?.payment_status??null,checkout_url:session?.status==="open"&&validURL(session.url)?session.url:null,subscription:sub?{status:sub.status,cancel_at_period_end:sub.cancel_at_period_end===true,period_end:sub.items?.data?.[0]?.current_period_end??sub.current_period_end??null}:null,invoice:session?.invoice&&typeof session.invoice==="object"?{status:session.invoice.status,amount_paid:session.invoice.amount_paid,currency:session.invoice.currency}:null,invoices,more_invoices:moreInvoices,can_create:admin&&c.status==="active"&&(!old||session?.status==="expired"||sub?.status==="canceled"||sub?.status==="incomplete_expired")});
+ const history=await server.from("alizeon_stripe_test_billing_history").select("checkout_id,plan").eq("company_id",c.id).order("archived_at",{ascending:false}).limit(21);
+ if(history.error)throw Error("db");if(history.data.length>20)moreInvoices=true;
+ const previous=await Promise.all(history.data.slice(0,20).map(async (h:any)=>{const prev=await stripe("checkout/sessions/"+h.checkout_id+"?expand%5B%5D=subscription");if(prev.livemode!==false||prev.id!==h.checkout_id||prev.metadata?.company_id!==c.id||prev.metadata?.purpose!=="company_test"||prev.metadata?.plan!==h.plan)throw Error("association");const p=prev.subscription;if(p&&(p.livemode!==false||p.metadata?.company_id!==c.id||p.metadata?.purpose!=="company_test"||p.metadata?.plan!==h.plan))throw Error("association");const list=p?await stripe("invoices?subscription="+encodeURIComponent(p.id)+"&limit=100"):{data:[],has_more:false};if(!Array.isArray(list.data)||list.data.some((i:any)=>i.livemode!==false))throw Error("mode");return {paid:prev.payment_status==="paid",list};}));
+ paidBefore=session?.payment_status==="paid"||previous.some(h=>h.paid);
+ for(const h of previous){moreInvoices=moreInvoices||h.list.has_more===true;invoices.push(...h.list.data.map((i:any)=>({id:i.id,number:i.number,status:i.status,amount_paid:i.amount_paid,amount_due:i.amount_due,amount_remaining:i.amount_remaining,currency:i.currency,created:i.created})));}
+ invoices=Array.from(new Map(invoices.map(i=>[i.id,i])).values()).sort((a,b)=>b.created-a.created);if(invoices.length>100)moreInvoices=true;invoices=invoices.slice(0,100);
+ const pack=()=>({mode:"test",plan:old?.plan??c.business_plan,linked:!!old,setup_due:!paidBefore,checkout_total:session?.amount_total??null,checkout_status:session?.status??null,payment_status:session?.payment_status??null,checkout_url:session?.status==="open"&&validURL(session.url)?session.url:null,subscription:sub?{status:sub.status,cancel_at_period_end:sub.cancel_at_period_end===true,period_end:sub.items?.data?.[0]?.current_period_end??sub.current_period_end??null}:null,invoice:session?.invoice&&typeof session.invoice==="object"?{status:session.invoice.status,amount_paid:session.invoice.amount_paid,currency:session.invoice.currency}:null,invoices,more_invoices:moreInvoices,can_create:admin&&c.status==="active"&&(!old||session?.status==="expired"||sub?.status==="canceled"||sub?.status==="incomplete_expired")});
  if(b.action==="overview")return reply(pack());
  if(b.action==="checkout"){
  if(old&&session?.status==="open"){
@@ -61,14 +67,16 @@ Deno.serve(async req=>{
  }
  if(old&&session?.status!=="expired"&&!["canceled","incomplete_expired"].includes(sub?.status))return reply({error:"Un abonnement ou paiement existe déjà. Aucun doublon créé."},409);
  const plan=c.business_plan as keyof typeof plans,p=plans[plan];if(!p)throw Error("plan");
- const params=new URLSearchParams({mode:"subscription","line_items[0][price]":p.monthly,"line_items[0][quantity]":"1","line_items[1][price]":p.setup,"line_items[1][quantity]":"1","automatic_tax[enabled]":"false","allowed_payment_method_types[0]":"card",success_url:origin+"/stripe-test-result.html?result=success",cancel_url:origin+"/stripe-test-result.html?result=cancel","metadata[company_id]":c.id,"metadata[project]":"alizeon","metadata[purpose]":"company_test","metadata[plan]":plan,"subscription_data[metadata][company_id]":c.id,"subscription_data[metadata][project]":"alizeon","subscription_data[metadata][purpose]":"company_test","subscription_data[metadata][plan]":plan});
+ const params=new URLSearchParams({mode:"subscription","line_items[0][price]":p.monthly,"line_items[0][quantity]":"1","line_items[1][price]":p.setup,"line_items[1][quantity]":"1","automatic_tax[enabled]":"false","payment_method_types[0]":"card",success_url:origin+"/stripe-test-result.html?result=success",cancel_url:origin+"/stripe-test-result.html?result=cancel","metadata[company_id]":c.id,"metadata[project]":"alizeon","metadata[purpose]":"company_test","metadata[plan]":plan,"subscription_data[metadata][company_id]":c.id,"subscription_data[metadata][project]":"alizeon","subscription_data[metadata][purpose]":"company_test","subscription_data[metadata][plan]":plan});
  // Same company + generation + plan yields same Checkout on concurrent retries.
+ if(paidBefore){params.delete("line_items[1][price]");params.delete("line_items[1][quantity]");}
+ if(history.data.length>20&&!paidBefore)return reply({error:"Historique volumineux : vérifiez les frais de création dans Stripe avant de renouveler."},409);
  const s=await stripe("checkout/sessions",params,"alizeon-company-"+c.id+"-"+(old?.checkout_id??"first")+"-"+plan);
  if(s.livemode!==false||!s.id?.startsWith("cs_test_")||!validURL(s.url))throw Error("mode");
  const values={checkout_id:s.id,plan,updated_at:new Date().toISOString()};
  const w=old?await server.from("alizeon_stripe_test_company_billing").update(values).eq("company_id",c.id).eq("checkout_id",old.checkout_id).select("checkout_id").maybeSingle():await server.from("alizeon_stripe_test_company_billing").insert({...values,company_id:c.id}).select("checkout_id").maybeSingle();
  if(w.error||w.data?.checkout_id!==s.id)return reply({error:"Le lien a changé ou n'a pas été enregistré. Actualisez avant de réessayer."},409);
- return reply({mode:"test",plan,linked:true,checkout_status:s.status,payment_status:s.payment_status,checkout_url:s.url,subscription:null,invoice:null,invoices:[],more_invoices:false,can_create:false});
+ return reply({mode:"test",plan,linked:true,setup_due:!paidBefore,checkout_total:s.amount_total??null,checkout_status:s.status,payment_status:s.payment_status,checkout_url:s.url,subscription:null,invoice:null,invoices,more_invoices:moreInvoices,can_create:false});
  }
  if(!old||!sub||!["active","trialing","past_due"].includes(sub.status)||!uuid.test(b.request_id)||!/^sub_[A-Za-z0-9]{1,120}$/.test(sub.id))return reply({error:"Abonnement test non éligible."},400);
  const updated=await stripe("subscriptions/"+sub.id,new URLSearchParams({cancel_at_period_end:b.action==="cancel"?"true":"false"}),"alizeon-company-"+c.id+"-"+b.action+"-"+b.request_id);

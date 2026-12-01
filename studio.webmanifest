@@ -1,0 +1,25 @@
+{
+  "name": "Alizéon Studio",
+  "short_name": "Alizéon",
+  "id": "/studio-prive.html",
+  "start_url": "/studio-prive.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F1EB",
+  "theme_color": "#1D2420",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "assets/studio-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/studio-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

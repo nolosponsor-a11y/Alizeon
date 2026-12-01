@@ -50,7 +50,7 @@ Deno.serve(async req=>{
   if(body.action==="checkout"){
    if(typeof body.plan!=="string"||!Object.hasOwn(plans,body.plan))return reply({error:"Formule inconnue."},400);
    const p=plans[body.plan as keyof typeof plans];
-   const params=new URLSearchParams({mode:"subscription","line_items[0][price]":p.monthly,"line_items[0][quantity]":"1","line_items[1][price]":p.setup,"line_items[1][quantity]":"1","automatic_tax[enabled]":"false","allowed_payment_method_types[0]":"card",success_url:origin+"/stripe-test-result.html?result=success",cancel_url:origin+"/stripe-test-result.html?result=cancel","metadata[project]":"alizeon","metadata[purpose]":"studio_test","metadata[plan]":body.plan,"subscription_data[metadata][project]":"alizeon","subscription_data[metadata][purpose]":"studio_test","subscription_data[metadata][plan]":body.plan});
+   const params=new URLSearchParams({mode:"subscription","line_items[0][price]":p.monthly,"line_items[0][quantity]":"1","line_items[1][price]":p.setup,"line_items[1][quantity]":"1","automatic_tax[enabled]":"false","payment_method_types[0]":"card",success_url:origin+"/stripe-test-result.html?result=success",cancel_url:origin+"/stripe-test-result.html?result=cancel","metadata[project]":"alizeon","metadata[purpose]":"studio_test","metadata[plan]":body.plan,"subscription_data[metadata][project]":"alizeon","subscription_data[metadata][purpose]":"studio_test","subscription_data[metadata][plan]":body.plan});
    const s=await stripe("checkout/sessions",params,idem);
    if(s.livemode!==false||!s.id?.startsWith("cs_test_")||typeof s.url!=="string"||new URL(s.url).origin!=="https://checkout.stripe.com")throw Error("mode");
    return reply({mode:"test",url:s.url,id:s.id});

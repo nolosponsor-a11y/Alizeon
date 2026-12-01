@@ -78,3 +78,7 @@
 - Stockage privé de fichiers, sauvegardes exportables, MFA, récupération de mot de passe, automatisation des réservations et paiements restent à finaliser. Déploiement Cloudflare et parcours réels PC/iPhone à vérifier.
 
 - Deux réservations confirmées sur la même ressource avec des dates de début et fin ne peuvent pas se chevaucher (contrainte PostgreSQL). Ce contrôle ne constitue pas un moteur complet de disponibilités.
+
+
+## V0.8.0 — Bêta de fiabilisation et personnalisation
+Voir [docs/v0.8-release.md](docs/v0.8-release.md). Aucun lancement commercial ni paiement réel. Tests de non-régression : `node tests/smoke.cjs`.
