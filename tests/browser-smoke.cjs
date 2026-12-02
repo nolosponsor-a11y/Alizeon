@@ -251,6 +251,37 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   await key('Tab','Tab',9);assert.equal(await evaluate('document.getElementById("studio-dialog").contains(document.activeElement)'),true);
   await key('Escape','Escape',27);assert.equal(await visible('#studio-dialog'),false);
   noErrors('demo keyboard navigation');console.log('OK keyboard menu open/close, focus return, named demo dialog and native Escape');count++;
+
+  // Focused accessibility audit: real accessibility tree and computed solid colors.
+  // This is not a full WCAG conformance test (images, gradients and human checks excluded).
+  async function checkNames(label){
+   const ax=await rpc('Accessibility.getFullAXTree');
+   const interactive=new Set(['button','link','textbox','searchbox','combobox','checkbox','radio','slider','spinbutton','switch','menuitem']);
+   const bad=ax.nodes.filter(n=>!n.ignored&&interactive.has(n.role?.value)&&!String(n.name?.value||'').trim()).map(n=>({role:n.role.value,id:n.backendDOMNodeId}));
+   assert.deepEqual(bad,[],label+' unnamed interactive controls');
+  }
+  async function contrast(selector,label){
+   const results=await evaluate(`(()=>{const parse=s=>{const m=s.match(/^rgba?\\(([^)]+)\\)$/);return m?m[1].split(',').map(Number):null},blend=(a,b)=>a.slice(0,3).map((v,i)=>v*(a[3]??1)+b[i]*(1-(a[3]??1))),lum=a=>a.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);return [...document.querySelectorAll(${JSON.stringify(selector)})].map(e=>{const c=getComputedStyle(e),fg=parse(c.color),stack=[];let n=e;while(n){const style=getComputedStyle(n);if(style.backgroundImage!=='none'||Number(style.opacity)!==1)return null;const bg=parse(style.backgroundColor);if(bg)stack.push(bg);if(bg&&(bg[3]??1)===1)break;n=n.parentElement;}if(!fg)return null;let bg=[255,255,255];for(const layer of stack.reverse())bg=blend(layer,bg);const a=lum(blend(fg,bg)),z=lum(bg);return {ratio:(Math.max(a,z)+.05)/(Math.min(a,z)+.05),foreground:c.color,background:bg,text:e.textContent.trim().slice(0,50)};}).filter(Boolean)})()`);
+   assert.ok(results.length,label+' no measurable color pairs');
+   for(const v of results)assert.ok(v.ratio>=4.5,label+' contrast '+JSON.stringify(v));
+   return results.length;
+  }
+  let pairs=0,views=0;
+  await rpc('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  for(const page of ['index.html','demo-auto.html','demo-beaute.html','demo-artisan.html','demo-restaurant.html','demo-location.html','demo-sport.html','studio.html']){
+   await navigate(page);await checkNames(page);views++;
+   if(page==='index.html')pairs+=await contrast('.eyebrow,.setup,.price small','public offers');
+   else if(page==='studio.html')pairs+=await contrast('.kpi small,.kpi span','Studio demo KPIs');
+   else pairs+=await contrast('#main .v8-kicker,#main .v8-nav button,#main .v8-steps b','demo '+page);
+  }
+  await navigate('studio-prive.html');await until(()=>visible('#private-view'),'a11y Studio');await checkNames('Studio home');views++;pairs+=await contrast('.kpi small,.kpi span','Studio private KPIs');
+  await navigate('business.html');await until(()=>visible('#work-view'),'a11y Business');await checkNames('Business home');views++;pairs+=await contrast('.kpi small,.kpi span','Business KPIs');
+  await navigate('business-admin.html');await until(()=>visible('#work-view'),'a11y admin');await checkNames('Admin overview');views++;
+  await click('#company-list [data-action=manage]');await until(()=>visible('.company-tabs [aria-current=page]'),'a11y active admin tab');await checkNames('Admin detail');views++;pairs+=await contrast('.company-tabs [aria-current=page]','selected admin tab');
+  await navigate('backup.html');await until(()=>visible('#backup-create'),'a11y backup');await checkNames('Backup');views++;
+  await navigate('notifications.html?space=business&company=20000000-0000-4000-8000-000000000001');await until(()=>visible('#notify-view'),'a11y notifications');await checkNames('Notifications');views++;
+  await navigate('entreprise.html?site=fixture-alpha');await until(()=>visible('#site-view'),'a11y public site');await checkNames('Public client site');views++;
+  console.log('OK '+views+' accessibility tree views, '+pairs+' solid-color text contrast pairs (WCAG AA 4.5:1 target)');count++;
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}
 }
