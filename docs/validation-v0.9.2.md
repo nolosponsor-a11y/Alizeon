@@ -97,3 +97,7 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Vérifier avec Safari et un lecteur d'écran les noms de fenêtres, le focus, clavier, zoom, textes longs, formulaires et contrastes ; les tests Chromium ciblés ne certifient pas WCAG.
 - [ ] Vérifier qu'après changement de compte, aperçu privé et coffre de sauvegarde ne conservent aucune donnée de l'ancienne session.
 - [ ] Décider du forfait Auth/Supabase et de la protection des mots de passe divulgués avant lancement. Le forfait actuel Free n'inclut pas cette protection ; aucun achat n'a été réalisé.
+
+## N. Compléments accessibilité et facturation
+- [ ] Confirmer sur le déploiement réel les contrastes, la lisibilité et la navigation au clavier/lecteur d'écran. Les 90 couples de couleurs unies ciblés et les 15 arbres d'accessibilité de Chromium ne remplacent pas un audit complet.
+- [ ] Avec des comptes de test, vérifier la déconnexion des deux écrans de facturation et l'effacement des éléments affichés. Ne pas déclencher de paiement réel. Révision vérifiée : `008227715fdda760599154759719ae74d45ab100`.
