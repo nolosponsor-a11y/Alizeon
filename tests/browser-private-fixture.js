@@ -2,7 +2,7 @@
 // Browser-only fixture. All reads, writes and identities are fictitious and in memory.
 (function(){
  const c1='20000000-0000-4000-8000-000000000001',c2='20000000-0000-4000-8000-000000000002',uid='10000000-0000-4000-8000-000000000001';
- const site=location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
+ const site=location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||location.pathname.endsWith('backup.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
  const row=(id,company_id,x)=>({id,company_id,row_version:0,created_at:'2026-12-01T10:00:00Z',...x});
  const rows={
  companies:[{id:c1,row_version:0,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,row_version:0,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
