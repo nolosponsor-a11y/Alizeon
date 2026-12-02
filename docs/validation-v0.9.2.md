@@ -91,3 +91,9 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Conflits de modification des paramètres, fiches clients, rôles, brouillons et publication : contrôler la seconde session fictive et l'actualisation.
 - [ ] Vérifier chaque formulaire réel, clavier iPhone, textes longs, accessibilité et récupération de session. Voir [suivi 59 points](plan-59-points.md).
 - [ ] Confirmer les conditions commerciales et la procédure de récupération complète, selon [la préparation au lancement](preparation-lancement.md).
+
+## M. Derniers contrôles sur appareils réels
+- [ ] Confirmer que Cloudflare sert la révision `6f007893bc0605f2aa274d741c9e54df9b7bc6e0` ou une révision ultérieure vérifiée. Le dépôt et les tests GitHub ne prouvent pas le déploiement Cloudflare.
+- [ ] Vérifier avec Safari et un lecteur d'écran les noms de fenêtres, le focus, clavier, zoom, textes longs, formulaires et contrastes ; les tests Chromium ciblés ne certifient pas WCAG.
+- [ ] Vérifier qu'après changement de compte, aperçu privé et coffre de sauvegarde ne conservent aucune donnée de l'ancienne session.
+- [ ] Décider du forfait Auth/Supabase et de la protection des mots de passe divulgués avant lancement. Le forfait actuel Free n'inclut pas cette protection ; aucun achat n'a été réalisé.

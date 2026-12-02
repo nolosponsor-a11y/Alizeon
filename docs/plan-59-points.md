@@ -1,5 +1,5 @@
 # Suivi des 59 points — Alizéon
-2 décembre 2026. Révision technique testée : `48a00cf38ef7d96249a2216050ea5ab27c07fa2d`. [Trois jobs réussis](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/46860902056).
+2 décembre 2026. Révision technique testée : `6f007893bc0605f2aa274d741c9e54df9b7bc6e0`. [Trois jobs réussis](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/46865243992).
 
 V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document/procédure préparé(e) ; P = couverture partielle ; E = vérification externe bloquée. Aucun statut n'autorise à lui seul un lancement commercial.
 
@@ -21,7 +21,7 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 13. **V — Images** : Compression Canvas JPEG et bornes de taille/dimensions en Chromium.
 
 ## Studio
-- 14. **P — Création et modification de chaque rubrique** : Matrice de 9 modèles, tests UI ciblés, RPC SQL ; parcours réels à compléter.
+- 14. **V — Création et modification de chaque rubrique** : huit rubriques créées, modifiées et relues, paramètres sauvegardés dans Chromium desktop/mobile sur backend fictif ; Auth réelle à valider.
 - 15. **V — Statistiques et calculs financiers** : Totaux mensuels, MRR et dates Réunion.
 - 16. **V — Échéances et abonnements manuels** : Transaction SQL, contrôle date et refus doublon.
 - 17. **V — Conversion des prospects** : Transaction SQL et refus doublon.
@@ -34,7 +34,7 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 22. **V — Dirigeant/responsable/employé** : Matrice frontend et droits lecture/écriture SQL du catalogue.
 - 23. **V — Réservations et chevauchements** : Contrainte SQL, créneau adjacent, validation des heures.
 - 24. **V — Encaissements et remboursements** : Calculs recette/remboursement/dépense et validation des montants.
-- 25. **P — Tous formulaires et modifications** : Matrice de 7 modèles, parcours UI ciblés ; parcours complets avec Auth réelle à faire.
+- 25. **V — Tous formulaires et modifications** : six rubriques modifiables créées, modifiées et relues, demande de modification de site, sur backend fictif desktop/mobile ; Auth réelle à valider.
 
 ## Sites et démos
 - 26. **V — Six démonstrations** : Parcours Chromium et modèles métiers.
@@ -42,7 +42,7 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 28. **V — Brouillons, aperçus et historique** : SQL et navigateur ; aperçu privé sans soumission.
 - 29. **V — Quatre mises en page** : SQL publication et Chromium desktop/mobile.
 - 30. **V — SEO et métadonnées de bêta** : Titres, langue, viewport, noindex ; indexation réelle volontairement désactivée.
-- 31. **P — Accessibilité et liens** : 207 références locales, alt, langue, tailles d'écran ; audit WCAG intégral non réalisé.
+- 31. **P — Accessibilité et liens** : 207 références locales, noms des fenêtres, étiquettes des champs, arbre d'accessibilité, navigation clavier et focus testés. Pas d'audit complet WCAG ni de lecteur d'écran réel.
 
 ## Stripe
 - 32. **V — Checkout simulé** : 14 groupes exact handler Deno avec transport fictif.
@@ -60,7 +60,7 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 
 ## Ergonomie
 - 42. **V — Plusieurs tailles d'écran** : 320, 393, 768, 1024 et 1440 px, Chromium.
-- 43. **P — Textes longs et formulaires** : Scénarios et limites contrôlés ; clavier et Safari réels restent nécessaires.
+- 43. **V — Textes longs et formulaires** : notes longues et formulaires vérifiés sur Chromium desktop/mobile, débordements horizontaux contrôlés, limite de demande de site corrigée. Clavier Safari réel à confirmer.
 - 44. **V — Menus, modales et boutons** : Parcours ciblés Chromium public et espaces fictifs.
 - 45. **V — Messages erreur et confirmation** : Écritures incertaines, conflits, facturation et sessions contrôlés.
 - 46. **V — Chargement, vide et réseau** : Suites ciblées de chargement, session, transport et PWA.
@@ -73,14 +73,17 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 51. **D — Support et maintenance** : Processus documenté sans SLA inventé.
 
 ## Double audit final
-- 52. **P — Revue de l'ensemble du code** : Audits ciblés, syntaxe, statique, secrets et intégration ; pas de certification exhaustive.
-- 53. **V — Parcours utilisateur** : 33 groupes Chromium, avec backends fictifs.
+- 52. **P — Revue de l'ensemble du code** : seconde revue ciblée des sessions, aperçu privé, sauvegarde, rendu des données et formulaires ; anomalies corrigées et testées. Ni audit de sécurité exhaustif indépendant ni certification.
+- 53. **V — Parcours utilisateur** : 39 groupes Chromium, backends fictifs, cinq largeurs d'écran.
 - 54. **V — Correction des anomalies reproduites** : Anomalies CI traitées, suite finale verte ; inconnues possibles.
 - 55. **V — Relancer les tests GitHub** : Trois jobs réussis sur la révision de référence.
 - 56. **V — Cohérence GitHub et Supabase** : 30 migrations correspondantes, six Edge Functions identiques.
-- 57. **E — Tentative de confirmation Cloudflare** : URL inaccessible depuis l'environnement de travail ; réglages non accessibles.
+- 57. **E — Tentative de confirmation Cloudflare** : nouvelle tentative d'accès public non concluante ; réglages et commit réellement servi non accessibles.
 - 58. **D — Préparation version candidate V1.0** : Révision technique identifiée, V0.9.2 reste affichée jusqu'à validation.
 - 59. **D — Checklist finale** : Document regroupant les vérifications réelles.
 
 ## Bilan
-59 points : 43 validations délimitées, 10 préparations documentaires, 5 couvertures partielles, 1 blocage externe. Les vérifications réelles restent regroupées dans [la checklist finale](validation-v0.9.2.md).
+59 points : 46 validations délimitées, 10 préparations documentaires, 2 couvertures partielles, 1 blocage externe. Les vérifications réelles restent regroupées dans [la checklist finale](validation-v0.9.2.md).
+
+## Dernière revue — limites
+Forfait Supabase vérifié : Free. La protection des mots de passe divulgués exige Pro ou supérieur selon la documentation officielle : https://supabase.com/docs/guides/auth/password-security . Aucun changement de forfait ni dépense. Les tests de navigateur utilisent Chromium et des données fictives, pas Safari iPhone ni les services Auth et Stripe réels. Aucun lancement commercial.
