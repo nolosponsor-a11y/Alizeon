@@ -21,5 +21,18 @@ async function runWorker(source,URLClass,ResponseClass,A,log){
  networkError=true;A.equal(await request(origin+'/studio-prive.html'),neutral);A.equal(cacheCalls.length,2);ok('PWA : hors ligne, aucune ancienne donnee privee servie');
  return count;
 }
+function checkManifest(html,raw,A){
+ const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1]||'';
+ const d=Object.fromEntries(csp.split(';').map(x=>x.trim().split(/\s+/)).filter(x=>x[0]).map(([k,...v])=>[k,v]));
+ A.deepEqual(d['default-src'],["'none'"]);
+ A.deepEqual(d['manifest-src'],["'self'"]);
+ A.deepEqual(d['worker-src'],["'self'"]);
+ A.ok(/rel="manifest" href="studio\.webmanifest"/.test(html));
+ const manifest=JSON.parse(raw);
+ A.equal(manifest.start_url,'/studio-prive.html');
+ A.equal(manifest.display,'standalone');
+ return true;
+}
+if(require.main===module){checkManifest(fs.readFileSync(path.resolve(__dirname,'..','studio-prive.html'),'utf8'),fs.readFileSync(path.resolve(__dirname,'..','studio.webmanifest'),'utf8'),assert);console.log('OK PWA : manifeste autorise par CSP stricte');}
 if(require.main===module)runWorker(fs.readFileSync(path.resolve(__dirname,'..','studio-sw.js'),'utf8'),URL,Response,assert,console.log).then(n=>console.log(n+' tests PWA reussis')).catch(e=>{console.error(e);process.exitCode=1});
 module.exports={runWorker};
