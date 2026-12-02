@@ -134,3 +134,23 @@ SET LOCAL ROLE authenticated;
 EXPLAIN (ANALYZE, BUFFERS) SELECT id,label,status,created_at,starts_at FROM public.business_requests WHERE company_id='20000000-0000-4000-8000-000000000001' ORDER BY id LIMIT 300 OFFSET 5700;
 RESET ROLE;
 ROLLBACK;
+
+-- Conditional update on a stale revision must not replace a newer row.
+BEGIN;
+DO $versions$
+DECLARE cid uuid:='20000000-0000-4000-8000-000000000001'; rid uuid; ver bigint; n integer;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT id,row_version INTO rid,ver FROM public.business_catalog WHERE company_id=cid LIMIT 1;
+ IF rid IS NULL OR ver IS NULL THEN RAISE EXCEPTION 'Missing versioned fixture'; END IF;
+ UPDATE public.business_catalog SET name='Newer fixture' WHERE id=rid AND row_version=ver;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>1 THEN RAISE EXCEPTION 'First versioned write failed'; END IF;
+ UPDATE public.business_catalog SET name='Stale fixture' WHERE id=rid AND row_version=ver;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>0 OR NOT EXISTS(SELECT 1 FROM public.business_catalog WHERE id=rid AND name='Newer fixture' AND row_version=ver+1) THEN RAISE EXCEPTION 'Stale update not blocked'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK atomic version predicate prevents stale overwrite';
+END $versions$;
+ROLLBACK;

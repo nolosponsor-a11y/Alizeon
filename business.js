@@ -105,7 +105,7 @@ async function save(k,id,raw,u,valid){
  const p=M.payload(k,raw,old,current.sector,current.business_plan);
  const q=sb.from(M.tables[k]);
  if(!valid())throw Error('Session interrompue.');
- if(id)await A.writeResult(()=>q.update(p).eq('id',id).eq('company_id',cid).select('id').single());
+ if(id)await A.updateVersioned(q.update(p).eq('id',id).eq('company_id',cid),old);
  else await A.writeResult(()=>q.insert({...p,company_id:cid}).select('id').single());
 }
 function act(e){const b=e.target.closest('button[data-action]');if(!b||shell.busy()||!current)return;const {action,id}=b.dataset;if(action==='more-rows'){visibleLimit+=40;render();return;}if(action==='go')go(id);if(action==='add')open(tab);if(action==='edit')open(tab,id);if(action==='close'){dialog.close();editing=null;}

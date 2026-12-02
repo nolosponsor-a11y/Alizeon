@@ -51,6 +51,8 @@ jobs:
         run: node tests/studio-loading.cjs
       - name: Confirmation des ecritures
         run: node tests/write-transport.cjs
+      - name: Conflits de modification
+        run: node tests/row-version.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:

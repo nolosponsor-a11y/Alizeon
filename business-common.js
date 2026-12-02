@@ -11,6 +11,13 @@ async function writeResult(request){
  if(!r||r.status===0||r.status>=500){const error=Error('Résultat de l’écriture non confirmé.');error.uncertainWrite=true;throw error;}
  return result(r);
 }
+// A revision predicate makes an update conditional on the displayed row.
+async function updateVersioned(query,old,primary='id'){
+ if(!Number.isSafeInteger(old?.row_version)||old.row_version<0)throw Error('Version de fiche indisponible. Fermez la fiche et actualisez.');
+ const r=await writeResult(()=>query.eq('row_version',old.row_version).select(primary).maybeSingle());
+ if(!r)throw Error('Fiche modifiée ou devenue inaccessible. Fermez la fiche, actualisez et vérifiez les changements avant de réessayer.');
+ return r;
+}
 const money=c=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format((c||0)/100);
 const date=d=>d?d.slice(0,10).split('-').reverse().join('/'):'—';
 const localTime=t=>t?new Intl.DateTimeFormat('fr-FR',{timeZone:'Indian/Reunion',dateStyle:'short',timeStyle:'short'}).format(new Date(t)):'—';
@@ -75,5 +82,5 @@ function createShell(sb,load,render,clear,activation=false){
  af.addEventListener('submit',async e=>{e.preventDefault();if(busy||!activation||af.hidden||!accountId)return;const token=epoch,p=$('activation-password').value,c=$('activation-confirm').value;if(p!==c||p.length<12){status('Les mots de passe doivent correspondre (12 caractères minimum).',true,'auth-status');return;}working(true);try{const u=await user(sb);if(token!==epoch)return;if(u.id!==accountId){lock('Session modifiée. Reconnectez-vous.',true);return;}result(await sb.auth.updateUser({password:p}));$('activation-password').value='';$('activation-confirm').value='';await sb.auth.signOut({scope:'local'});location.replace('business.html?password=updated');}catch(e){status(e.message||'Activation impossible. Contactez Alizéon.',true,'auth-status');working(false);}});
  return {init,run,logout,lock,busy:()=>busy,active:()=>active};
 }
-root.AB={url,key,esc,$,result,writeResult,money,date,localTime,toLocal,today,client,anonymous,all,postTestBilling,btn,heading,tag,kpi,empty,panel,card,info,field,form,roles,planRank,status,user,isAdmin,createShell};
+root.AB={url,key,esc,$,result,writeResult,updateVersioned,money,date,localTime,toLocal,today,client,anonymous,all,postTestBilling,btn,heading,tag,kpi,empty,panel,card,info,field,form,roles,planRank,status,user,isAdmin,createShell};
 })(globalThis);
