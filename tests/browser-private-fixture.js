@@ -37,7 +37,7 @@
     calls.push({table,columns,filters:structuredClone(filters),operation});
     let result=rows[table].filter(r=>filters.every(([k,op,v])=>op==='eq'?r[k]===v:r[k]>v)).slice();
     if(operation!=='read'){
-     if(!['business_tasks','studio_prospects'].includes(table))throw Error('Unsupported fictional write '+table);
+     if(!['business_tasks','studio_prospects','business_site_change_requests'].includes(table))throw Error('Unsupported fictional write '+table);
      if(operation==='insert'){const item=row('fixture-'+rows[table].length,payload.company_id||null,payload);rows[table].push(item);result=[item];}
      else{for(const r of result)Object.assign(r,payload);}
      if(globalThis.__fixtureWriteFailure==='after-commit'){globalThis.__fixtureWriteFailure=null;return Promise.resolve({status:0,error:{message:'fictional network loss'},data:null}).then(resolve,reject);}

@@ -103,6 +103,14 @@ async function main(){
    await evaluate('(()=>{const e=document.getElementById("company-search");e.value="Beta";e.dispatchEvent(new Event("input",{bubbles:true}))})()');assert.equal(await evaluate('document.querySelectorAll("#company-list .record").length'),1);await click('#company-list [data-action=manage]');await until(ready,'load admin detail');q=await queries();assert.ok(q.some(x=>x.table==='business_site_change_requests'&&x.columns.includes('message')&&x.filters.some(f=>f[0]==='company_id'&&f[2]==='20000000-0000-4000-8000-000000000002')));
    await click('.company-tabs [data-section=site]');assert.match(await text(),/Modification Beta/);assert.doesNotMatch(await text(),/Modification Alpha/);await click('#work-content [data-action=back]');assert.equal(await evaluate('document.querySelectorAll("#company-list .record").length'),1);
    noErrors(label+' private admin');console.log('OK '+label+' private administration search and selected company details (mock backend)');count++;
+   await click('#company-list [data-action=manage]');await until(ready,'reopen admin detail');await click('.company-tabs [data-section=site]');
+   await click('#work-content [data-action=resolve-site-change]');await evaluate('(()=>{const f=document.querySelector("#resolve-site-form");f.elements.response.value="Réponse de test enregistrée";window.__fixtureWriteFailure="after-commit";f.requestSubmit()})()');await until(()=>visible('#auth-view'),'admin uncertain write lock');
+   assert.match(await evaluate('document.getElementById("auth-status").textContent'),/Résultat de l’écriture non confirmé/);
+   assert.equal(await evaluate('window.__fixtureRows.business_site_change_requests.find(r=>r.id==="ch2").response'),'Réponse de test enregistrée');
+   assert.equal(await evaluate('window.__fixtureRows.business_site_change_requests.find(r=>r.id==="ch2").status'),'resolved');
+   assert.equal(await evaluate('document.getElementById("work-content").textContent'),'');
+   noErrors(label+' admin writes');console.log('OK '+label+' private administration uncertain response write (mock backend)');count++;
+
    await navigate('studio-prive.html');await until(()=>visible('#private-view'),label+' Studio workspace');
    const studioReady=()=>evaluate('!document.getElementById("live-refresh").disabled');
    const studioText=()=>evaluate('document.getElementById("live-content").textContent');
