@@ -6,6 +6,7 @@ new Function('globalThis','crypto',source)(root,require('node:crypto').webcrypto
 const T=root.AlizeonTools;
 const names=['companies','company_members','studio_admins','studio_settings','studio_prospects','studio_clients','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_ledger','business_public_sites','business_requests','business_resources','business_site_change_requests','business_site_settings','business_site_revisions','business_tasks','alizeon_audit_log'];
 const tables=Object.fromEntries(names.map(k=>[k,[]]));
+tables.studio_settings=[{id:1}];
 tables.companies=[{id:'c1',name:'Entreprise fictive éà 🚀'},{id:'c2'}];
 tables.business_contacts=[{id:'x',company_id:'c1',name:'Contact fictif'}];
 tables.business_requests=[{id:'r',company_id:'c1',contact_id:'x'}];
@@ -24,5 +25,6 @@ const pass='Mot-de-passe-Test-Unique-2026';
  const x=structuredClone(sample);x.tables.business_requests[0].company_id='c2';await assert.rejects(T.encryptSnapshot(x,pass));ok('reference entre entreprises refusee');
  const y=structuredClone(sample);y.tables.business_contacts.push({...y.tables.business_contacts[0]});await assert.rejects(T.encryptSnapshot(y,pass));ok('doublon refuse');
  const z=structuredClone(sample);delete z.tables.business_catalog;await assert.rejects(T.encryptSnapshot(z,pass));ok('table manquante refusee');
+ const missingSettings=structuredClone(sample);missingSettings.tables.studio_settings=[];await assert.rejects(T.encryptSnapshot(missingSettings,pass));ok('parametres Studio absents refuses');
  console.log(n+' controles reussis');
 })().catch(e=>{console.error(e);process.exitCode=1});
