@@ -1,0 +1,39 @@
+'use strict';
+// Deliberately limited to deterministic CI fixtures, not a production restore utility.
+const fs=require('node:fs'), assert=require('node:assert/strict');
+const order=['companies','studio_admins','company_members','studio_settings','studio_clients','studio_prospects','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_resources','business_requests','business_ledger','business_tasks','business_site_settings','business_public_sites','business_site_change_requests','business_site_revisions','alizeon_audit_log'];
+const audits={companies:'audit_company_change',company_members:'audit_membership_change',studio_subscriptions:'audit_subscription_change',business_site_settings:'audit_site_draft_change',business_public_sites:'audit_publication_change',business_site_change_requests:'audit_site_request_change'};
+function read(file){
+ const s=JSON.parse(fs.readFileSync(file,'utf8'));
+ assert.equal(s.format,'alizeon-data-export-v2');
+ assert.deepEqual(Object.keys(s.tables).sort(),[...order].sort());
+ assert.deepEqual(s.tables.companies.map(x=>x.slug).sort(),['ci-source-a','ci-source-b']);
+ for(const table of order)assert.ok(Array.isArray(s.tables[table])&&s.tables[table].length>0,'Missing CI fixture: '+table);
+ return s;
+}
+if(process.env.GITHUB_ACTIONS!=='true')throw Error('CI fixtures only');
+const [mode,source,target]=process.argv.slice(2);
+const s=read(source);
+if(mode==='prepare'){
+ const json=JSON.stringify(s.tables),tag='$alizeon_ci_payload$';
+ assert.ok(!json.includes(tag));
+ const sql=["BEGIN;","DO $guard$ BEGIN IF current_database()<>'alizeon_ci_restore' THEN RAISE EXCEPTION 'CI restore target required'; END IF; END $guard$;","CREATE TEMP TABLE alizeon_ci_payload(doc jsonb) ON COMMIT DROP;","INSERT INTO alizeon_ci_payload VALUES ("+tag+json+tag+"::jsonb);"];
+ // Prevent replaying duplicate audit entries only in the disposable target.
+ // Foreign keys, validation and business triggers remain enabled.
+ for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' DISABLE TRIGGER '+trigger+';');
+ for(const table of order){
+  const suffix=table==='studio_settings'?' ON CONFLICT(id) DO UPDATE SET name=excluded.name,client_goal=excluded.client_goal,notes=excluded.notes':'';
+  sql.push("INSERT INTO public."+table+" SELECT x.* FROM alizeon_ci_payload p CROSS JOIN LATERAL jsonb_populate_recordset(NULL::public."+table+",p.doc->'"+table+"') x"+suffix+";");
+ }
+ for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' ENABLE TRIGGER '+trigger+';');
+ sql.push('COMMIT;');
+ fs.writeFileSync(target,sql.join('\n')+'\n');
+}else if(mode==='compare'){
+ const t=read(target);
+ for(const table of order){
+  const canonical=rows=>rows.map(x=>JSON.stringify(x)).sort();
+  assert.deepEqual(canonical(t.tables[table]),canonical(s.tables[table]),'Restored table differs: '+table);
+  console.log('OK restored '+table+' ('+t.tables[table].length+' fictional rows)');
+ }
+ console.log(order.length+' tables restored and matched exactly');
+}else throw Error('Unknown CI mode');

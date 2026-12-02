@@ -1,0 +1,25 @@
+'use strict';
+const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+const files=fs.readdirSync(root).filter(x=>x.endsWith('.html')).sort();
+let refs=0,ids=0;
+function checkLocal(page,url){
+ if(!url||url.startsWith('#')||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url))return;
+ let clean=url.split(/[?#]/)[0].replace(/^\//,'');
+ if(!clean)clean='index.html';
+ const p=path.resolve(root,clean);
+ assert.ok(p===root||p.startsWith(root+path.sep),page+' references a path outside the site');
+ const candidates=[p,p+'.html',path.join(p,'index.html')];
+ assert.ok(candidates.some(x=>fs.existsSync(x)&&fs.statSync(x).isFile()),page+' missing local resource: '+url);
+ refs++;
+}
+for(const name of files){
+ let html=fs.readFileSync(path.join(root,name),'utf8').replace(/<!--[^]*?-->/g,'').replace(/(<script\b[^>]*>)[^]*?<\/script>/gi,'$1').replace(/(<style\b[^>]*>)[^]*?<\/style>/gi,'$1');
+ const seen=new Set();
+ for(const m of html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)){assert.ok(!seen.has(m[1]),name+' duplicate ID: '+m[1]);seen.add(m[1]);ids++;}
+ for(const m of html.matchAll(/<(?:script|link|img|a|source)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi))checkLocal(name,m[1]);
+}
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'studio.webmanifest'),'utf8'));
+checkLocal('studio.webmanifest',manifest.start_url);
+for(const icon of manifest.icons){checkLocal('studio.webmanifest',icon.src);if(icon.type==='image/png'&&/^\d+x\d+$/.test(icon.sizes)){const png=fs.readFileSync(path.join(root,icon.src));assert.equal(png.subarray(1,4).toString(),'PNG');assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes,'manifest PNG dimensions');}}
+console.log(files.length+' HTML pages, '+ids+' IDs and '+refs+' local references verified');
