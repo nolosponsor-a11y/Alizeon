@@ -149,6 +149,27 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
 
 
   }
+
+  // Additional viewport checks: only the public surface and fixture-backed private workspaces.
+  for(const size of [{width:320,height:740,deviceScaleFactor:2,mobile:true},{width:768,height:1024,deviceScaleFactor:2,mobile:true},{width:1024,height:768,deviceScaleFactor:1,mobile:false}]){
+   const label='viewport '+size.width+'px';await rpc('Emulation.setDeviceMetricsOverride',size);
+   for(const page of ['index.html','demo-auto.html','demo-beaute.html','demo-artisan.html','demo-restaurant.html','demo-location.html','demo-sport.html']){await navigate(page);await layout(size.width,label+' '+page);noErrors(label+' '+page);}
+   await navigate('business.html');await until(()=>visible('#work-view'),label+' Business');await layout(size.width,label+' Business');
+   await navigate('studio-prive.html');await until(()=>visible('#private-view'),label+' Studio');await layout(size.width,label+' Studio');
+   await navigate('business-admin.html');await until(()=>visible('#work-view'),label+' admin');await layout(size.width,label+' admin');noErrors(label+' admin');
+   console.log('OK '+label+' public and private workspace layout checks');count++;
+  }
+  for(const size of [{width:1440,height:900,deviceScaleFactor:1,mobile:false},{width:393,height:852,deviceScaleFactor:3,mobile:true}]){
+   await rpc('Emulation.setDeviceMetricsOverride',size);const label='site '+size.width+'px';
+   for(const mode of ['classic','editorial','showcase','compact']){
+    await navigate('entreprise.html?site=fixture-alpha&layout='+mode);await until(()=>visible('#site-view'),label+' '+mode);assert.equal(await evaluate('document.body.dataset.layout'),mode);assert.match(await evaluate('document.getElementById("site-services").textContent'),/Prestation fictive/);await layout(size.width,label+' '+mode);
+    await evaluate('(()=>{const f=document.querySelector("#site-form");f.elements.name.value="Visiteur fictif";f.elements.email.value="visitor@example.invalid";f.elements.message.value="Demande de test";f.elements.consent.checked=true;f.requestSubmit()})()');await until(()=>evaluate('document.getElementById("site-form-status").textContent.includes("Demande transmise")'),'public form response');assert.equal(await evaluate('window.__fixtureCalls.filter(x=>x.operation==="invoke"&&x.name==="business-inquiry").length'),1);noErrors(label+' '+mode);
+   }
+   await navigate('entreprise.html?site=fixture-alpha&basic=1');await until(()=>visible('#site-view'),'basic site');assert.deepEqual(await evaluate('Array.from(document.querySelector("#site-form select").options).map(o=>o.value)'),['other']);
+   await navigate('entreprise.html?preview=20000000-0000-4000-8000-000000000001');await until(()=>visible('#site-view'),'private preview');assert.equal(await visible('#site-form'),false);assert.match(await evaluate('document.getElementById("site-title").textContent'),/Brouillon fictif/);
+   const img=await evaluate(`(async()=>{const T=window.AlizeonTools,c=document.createElement('canvas');c.width=1800;c.height=1000;const g=c.getContext('2d'),grad=g.createLinearGradient(0,0,c.width,c.height);grad.addColorStop(0,'#1D2420');grad.addColorStop(1,'#A28553');g.fillStyle=grad;g.fillRect(0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'fictional.png',{type:'image/png'}),results=[];for(const [limit,dim] of [[40000,400],[180000,1200]]){const data=await T.compressImage(file,limit,dim);const image=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=data});results.push(T.validImage(data,limit)&&Math.max(image.naturalWidth,image.naturalHeight)<=dim);}let refused=false;try{await T.compressImage(new File(['x'],'invalid.txt',{type:'text/plain'}),40000,400)}catch{refused=true}return {results,refused}})()`);
+   assert.deepEqual(img,{results:[true,true],refused:true});noErrors(label+' preview and image compression');console.log('OK '+label+' four layouts, public forms, private preview and image compression');count++;
+  }
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}
 }

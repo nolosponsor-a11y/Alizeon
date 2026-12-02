@@ -2,7 +2,7 @@
 // Browser-only fixture. All reads, writes and identities are fictitious and in memory.
 (function(){
  const c1='20000000-0000-4000-8000-000000000001',c2='20000000-0000-4000-8000-000000000002',uid='10000000-0000-4000-8000-000000000001';
- const admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
+ const site=location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
  const row=(id,company_id,x)=>({id,company_id,row_version:0,created_at:'2026-12-01T10:00:00Z',...x});
  const rows={
  companies:[{id:c1,row_version:0,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,row_version:0,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
@@ -27,6 +27,7 @@
  business_site_change_requests:[row('ch1',c1,{message:'Modification Alpha',response:'Réponse fictive',status:'resolved'}),row('ch2',c2,{message:'Modification Beta',status:'pending'})],
  business_site_revisions:[],alizeon_audit_log:[],business_site_settings:[],alizeon_notification_reads:[]
  };
+ if(site){const layout=params.get('layout')||'classic',cfg={layout,theme:'forest',eyebrow:'SITE FICTIF',cta_label:'Contact',about_text:'Présentation fictive',hours_text:'Du lundi au vendredi',practical_text:'Coordonnées fictives'};rows.business_public_sites=[{company_id:c1,slug:'fixture-alpha',title:'Entreprise fictive Alpha',description:'Site de démonstration',published:true,inquiries_enabled:!params.has('basic'),services:[{name:'Prestation fictive',price_cents:2000,duration_minutes:30}],...cfg}];rows.business_site_settings=[{company_id:c1,headline:'Brouillon fictif',description:'Aperçu de test',configuration:cfg}];}
  const calls=[];
  globalThis.__fixtureCalls=calls;globalThis.__fixtureRows=rows;globalThis.__fixtureWriteFailure=null;globalThis.__fixtureUser=user;sessionStorage.clear();
  function query(table){
@@ -58,5 +59,5 @@
  const result=rows.business_requests.filter(x=>x.company_id===args.p_company&&(plan!=='Essentiel'||x.kind==='other'&&x.details?.source==='public_site'&&!x.starts_at&&!x.ends_at&&x.amount_cents==null&&!x.contact_id&&!x.catalog_id&&!x.resource_id)&&JSON.stringify(x).toLowerCase().includes(String(args.p_search||'').toLowerCase())).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id)));
  return {data:{total:result.length,rows:result.slice(args.p_offset,args.p_offset+40).map(x=>structuredClone(x))},error:null};
  }
- globalThis.supabase={createClient:()=>({auth,from:query,rpc})};
+ globalThis.supabase={createClient:()=>({auth,from:query,rpc,functions:{invoke:async(name,options)=>{calls.push({operation:'invoke',name,body:structuredClone(options.body)});return {data:{ok:true},error:null};}}})};
 })();

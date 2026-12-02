@@ -15,6 +15,11 @@ function checkLocal(page,url){
 }
 for(const name of files){
  let html=fs.readFileSync(path.join(root,name),'utf8').replace(/<!--[^]*?-->/g,'').replace(/(<script\b[^>]*>)[^]*?<\/script>/gi,'$1').replace(/(<style\b[^>]*>)[^]*?<\/style>/gi,'$1');
+ assert.match(html,/<html\b[^>]*\blang=["']fr["']/i,name+' missing French language');
+ assert.match(html,/<title>[^<]+<\/title>/i,name+' missing title');
+ assert.match(html,/<meta\b[^>]*name=["']viewport["']/i,name+' missing viewport');
+ assert.match(html,/<meta\b[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i,name+' missing beta noindex');
+ for(const img of html.matchAll(/<img\b[^>]*>/gi))assert.match(img[0],/\balt=["'][^"']*["']/i,name+' image missing alt attribute');
  const seen=new Set();
  for(const m of html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)){assert.ok(!seen.has(m[1]),name+' duplicate ID: '+m[1]);seen.add(m[1]);ids++;}
  for(const m of html.matchAll(/<(?:script|link|img|a|source)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi))checkLocal(name,m[1]);
