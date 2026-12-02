@@ -61,6 +61,8 @@ jobs:
         run: node scripts/build-public.cjs && node tests/public-build.cjs
       - name: Totaux financiers et PDF de brouillon
         run: node tests/finance-pdf.cjs
+      - name: Parcours Checkout et portail test
+        run: node tests/stripe-company.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:
