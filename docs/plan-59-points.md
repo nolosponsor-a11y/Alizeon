@@ -1,5 +1,5 @@
 # Suivi des 59 points — Alizéon
-2 décembre 2026. Révision technique testée : `008227715fdda760599154759719ae74d45ab100`. [Trois jobs réussis](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/46866752861).
+2 décembre 2026. Révision technique testée : `9af170d5390c3a2d7871fb113b7f36266abd3cd1`. [Trois jobs réussis](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/46870865119).
 
 V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document/procédure préparé(e) ; P = couverture partielle ; E = vérification externe bloquée. Aucun statut n'autorise à lui seul un lancement commercial.
 
@@ -78,7 +78,7 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 54. **V — Correction des anomalies reproduites** : Anomalies CI traitées, suite finale verte ; inconnues possibles.
 - 55. **V — Relancer les tests GitHub** : Trois jobs réussis sur la révision de référence.
 - 56. **V — Cohérence GitHub et Supabase** : 30 migrations correspondantes, six Edge Functions identiques.
-- 57. **E — Tentative de confirmation Cloudflare** : nouvel essai du 2 décembre non concluant ; configuration et commit servi non accessibles.
+- 57. **E — Déploiement Cloudflare** : contrôle HTTP réel atteint depuis GitHub Actions ; quatre scripts et quatre politiques cache/indexation conformes, mais manifeste absent et trois fichiers de travail servis. Dossier dist prêt ; configuration Cloudflare indispensable. Voir deploiement-public.md.
 - 58. **D — Préparation version candidate V1.0** : Révision technique identifiée, V0.9.2 reste affichée jusqu'à validation.
 - 59. **D — Checklist finale** : Document regroupant les vérifications réelles.
 

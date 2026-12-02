@@ -101,3 +101,7 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 ## N. Compléments accessibilité et facturation
 - [ ] Confirmer sur le déploiement réel les contrastes, la lisibilité et la navigation au clavier/lecteur d'écran. Les 90 couples de couleurs unies ciblés et les 15 arbres d'accessibilité de Chromium ne remplacent pas un audit complet.
 - [ ] Avec des comptes de test, vérifier la déconnexion des deux écrans de facturation et l'effacement des éléments affichés. Ne pas déclencher de paiement réel. Révision vérifiée : `008227715fdda760599154759719ae74d45ab100`.
+
+## O. Blocage de publication confirmé
+- [ ] Appliquer les réglages de build Cloudflare décrits dans [la procédure de déploiement](deploiement-public.md), après vérification de l'existant et d'un aperçu.
+- [ ] Relancer le workflow public sur le commit publié : manifeste, quatre empreintes, cache/noindex et absence des trois fichiers de travail. Le contrôle précédent a confirmé que ces fichiers étaient encore servis.
