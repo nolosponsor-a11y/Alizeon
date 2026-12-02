@@ -84,3 +84,10 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Ouvrir une même fiche fictive de tâche ou de prospect sur deux sessions autorisées et modifier les deux. Vérifier que la seconde sauvegarde de la version ancienne est refusée et qu'une actualisation montre la version enregistrée.
 - [ ] Vérifier que les créations restent possibles et que les sauvegardes historiques restent lisibles. Ne pas effectuer ce test sur de vraies fiches client.
 - [ ] Confirmer que le frontend Cloudflare correspond à la révision GitHub validée : les anciennes versions du frontend n'utilisent pas encore la condition de révision.
+
+## L. Compléments du candidat technique
+- [ ] Confirmer que la révision `48a00cf38ef7d96249a2216050ea5ab27c07fa2d` ou une révision ultérieure validée est réellement servie par Cloudflare ; configurer la sortie dist selon [la procédure](deploiement-public.md).
+- [ ] Demandes Business : plus de 40 données fictives en environnement isolé, recherche au-delà de la page actuelle, navigation et changement d'entreprise.
+- [ ] Conflits de modification des paramètres, fiches clients, rôles, brouillons et publication : contrôler la seconde session fictive et l'actualisation.
+- [ ] Vérifier chaque formulaire réel, clavier iPhone, textes longs, accessibilité et récupération de session. Voir [suivi 59 points](plan-59-points.md).
+- [ ] Confirmer les conditions commerciales et la procédure de récupération complète, selon [la préparation au lancement](preparation-lancement.md).
