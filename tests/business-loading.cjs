@@ -1,0 +1,14 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root={};new Function('globalThis',fs.readFileSync(path.resolve(__dirname,'../business-model.js'),'utf8'))(root);
+const M=root.ABModel,plan=(p,r,t,b=false)=>Object.fromEntries(M.loadPlan(p,r,t,b).map(x=>[x.key,x.columns]));
+assert.deepEqual(plan('Premium','owner','home',true),{});console.log('OK blocked business loads no module rows');
+const home=plan('Premium','owner','home');assert.equal(home.requests,'id,label,status,created_at');assert.equal(home.ledger,'id,kind,amount_cents');assert.equal(home.contacts,'id');assert.ok(!home.tasks&&!home.changes);console.log('OK dashboard projections omit unnecessary details');
+const basic=plan('Essentiel','owner','home');assert.deepEqual(Object.keys(basic),['catalog','requests','publicSite']);assert.match(basic.requests,/details/);assert.match(basic.requests,/resource_id/);console.log('OK Essentiel public inquiry filter fields retained');
+const req=plan('Premium','manager','requests');assert.deepEqual(req,{requests:'*',catalog:'id,name',contacts:'id,name',resources:'id,name'});assert.deepEqual(plan('Premium','manager','planning'),req);console.log('OK requests and planning references loaded');
+assert.deepEqual(plan('Pro','owner','tasks'),{tasks:'*'});assert.deepEqual(plan('Premium','owner','contacts'),{contacts:'*'});assert.deepEqual(plan('Premium','owner','ledger'),{ledger:'*',requests:'id,label'});console.log('OK single module and ledger reference queries');
+assert.deepEqual(plan('Premium','staff','ledger'),plan('Premium','staff','home'));assert.ok(!plan('Premium','staff','home').ledger);assert.deepEqual(plan('Essentiel','owner','resources'),basic);console.log('OK disallowed tabs fall back to authorized home');
+assert.deepEqual(plan('Pro','owner','site'),{publicSite:'company_id,published,updated_at',changes:'id,message,response,status,created_at'});assert.deepEqual(plan('Pro','staff','site'),{publicSite:'company_id,published,updated_at'});console.log('OK site requests only loaded for permitted roles');
+const full={requests:[{status:'pending',label:'A',notes:'private'},{status:'confirmed',label:'B'}],contacts:[{id:'a',notes:'private'}],resources:[{id:'r',notes:'private'}],ledger:[{id:'l',kind:'receipt',amount_cents:800},{id:'r',kind:'refund',amount_cents:200}]};
+const projected=Object.fromEntries(Object.entries(full).map(([k,rows])=>[k,rows.map(r=>Object.fromEntries(home[k].split(',').filter(c=>Object.hasOwn(r,c)).map(c=>[c,r[c]])))]));assert.deepEqual(M.stats(full),M.stats(projected));console.log('OK dashboard totals identical to full records');
+console.log('8 business module loading scenario groups passed');

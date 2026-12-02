@@ -43,5 +43,25 @@ function payload(k,x,old={},sector='Autre',plan='Premium'){
  throw Error('Rubrique inconnue.');
 }
 function stats(data){const requests=data.requests||[],ledger=data.ledger||[];return {pending:requests.filter(r=>['pending','review'].includes(r.status)).length,confirmed:requests.filter(r=>r.status==='confirmed').length,contacts:(data.contacts||[]).length,resources:(data.resources||[]).length,net:ledger.reduce((n,r)=>n+(r.kind==='receipt'?r.amount_cents:-r.amount_cents),0)};}
-root.ABModel={labels,tables,statuses,allowed,canWrite,vehicle,resourceLabel,sectorTheme,label,resourceFields,sectorFields,payload,stats,date,time,cents};
+function loadPlan(plan,role,tab,blocked=false){
+ if(blocked)return [];
+ const access=k=>allowed(plan,k)&&(k!=='ledger'||role!=='staff');
+ const view=access(tab)?tab:'home';
+ const fields=new Map();
+ const add=(k,columns='*')=>{if(k==='publicSite'||access(k))fields.set(k,columns);};
+ if(view==='home'){
+  add('catalog','id,active');
+  add('requests',plan==='Essentiel'?'id,label,status,kind,details,created_at,starts_at,ends_at,amount_cents,contact_id,catalog_id,resource_id':'id,label,status,created_at');
+  add('contacts','id');add('resources','id');add('ledger','id,kind,amount_cents');add('publicSite','company_id,published,updated_at');
+ }else if(view==='site'){
+  add('publicSite','company_id,published,updated_at');
+  if(['owner','manager','admin'].includes(role))fields.set('changes','id,message,response,status,created_at');
+ }else if(view==='requests'||view==='planning'){
+  add('requests');add('catalog','id,name');add('contacts','id,name');add('resources','id,name');
+ }else if(view==='ledger'){
+  add('ledger');add('requests','id,label');
+ }else add(view);
+ return Array.from(fields,([key,columns])=>({key,table:key==='changes'?'business_site_change_requests':tables[key],columns}));
+}
+root.ABModel={loadPlan,labels,tables,statuses,allowed,canWrite,vehicle,resourceLabel,sectorTheme,label,resourceFields,sectorFields,payload,stats,date,time,cents};
 })(globalThis);

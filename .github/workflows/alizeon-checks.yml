@@ -45,6 +45,8 @@ jobs:
         run: node tests/billing-transport.cjs
       - name: Chargement administration Business
         run: node tests/admin-overview.cjs
+      - name: Chargement des rubriques Business
+        run: node tests/business-loading.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:
