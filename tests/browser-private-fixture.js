@@ -29,7 +29,7 @@
  };
  if(site){const layout=params.get('layout')||'classic',cfg={layout,theme:'forest',eyebrow:'SITE FICTIF',cta_label:'Contact',about_text:'Présentation fictive',hours_text:'Du lundi au vendredi',practical_text:'Coordonnées fictives'};rows.business_public_sites=[{company_id:c1,slug:'fixture-alpha',title:'Entreprise fictive Alpha',description:'Site de démonstration',published:true,inquiries_enabled:!params.has('basic'),services:[{name:'Prestation fictive',price_cents:2000,duration_minutes:30}],...cfg}];rows.business_site_settings=[{company_id:c1,headline:'Brouillon fictif',description:'Aperçu de test',configuration:cfg}];}
  const calls=[];
- globalThis.__fixtureCalls=calls;globalThis.__fixtureRows=rows;globalThis.__fixtureWriteFailure=null;globalThis.__fixtureUser=user;sessionStorage.clear();
+ globalThis.__fixtureCalls=calls;globalThis.__fixtureRows=rows;globalThis.__fixtureWriteFailure=null;globalThis.__fixtureUser=params.has('audit-locked')?null:user;sessionStorage.clear();
  function query(table){
   if(!Object.hasOwn(rows,table))throw Error('Unknown fixture table '+table);
   let columns='*',filters=[],order=[],bounds=null,single=false,operation='read',payload=null;

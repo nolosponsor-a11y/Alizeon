@@ -300,6 +300,59 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   await navigate('entreprise.html?site=fixture-alpha');await until(()=>visible('#site-view'),'a11y public site');await checkNames('Public client site');views++;
   assert.deepEqual(accessibilityIssues,[],'Accessibility issues: '+JSON.stringify(accessibilityIssues));
   console.log('OK '+views+' accessibility tree views, '+pairs+' solid-color text contrast pairs (WCAG AA 4.5:1 target)');count++;
+
+  // Inert markup sentinel: fixture values must stay text, not become DOM nodes.
+  const sentinel='<span data-audit-untrusted="1">Fictif & texte</span>';
+  await navigate('business.html');await until(()=>visible('#work-view'),'security Business');
+  await evaluate('window.__fixtureRows.business_tasks[0].label='+JSON.stringify(sentinel));
+  await click('#work-nav [data-tab="tasks"]');await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'security task');
+  assert.equal(await evaluate('document.querySelectorAll("[data-audit-untrusted]").length'),0);
+  assert.ok(await evaluate('document.getElementById("work-content").textContent.includes('+JSON.stringify(sentinel)+')'));
+  await click('#work-content [data-action=edit]');
+  assert.equal(await evaluate('document.querySelector("#work-form input[name=label]").value'),sentinel);
+  assert.equal(await evaluate('document.querySelectorAll("[data-audit-untrusted]").length'),0);
+  await navigate('studio-prive.html');await until(()=>visible('#private-view'),'security Studio');
+  await evaluate('window.__fixtureRows.studio_prospects[0].name='+JSON.stringify(sentinel));
+  await click('#live-nav [data-tab="prospects"]');await until(()=>evaluate('!document.getElementById("live-refresh").disabled'),'security prospect');
+  assert.equal(await evaluate('document.querySelectorAll("[data-audit-untrusted]").length'),0);
+  assert.ok(await evaluate('document.getElementById("live-content").textContent.includes('+JSON.stringify(sentinel)+')'));
+  await navigate('business-admin.html');await until(()=>visible('#work-view'),'security admin');
+  await evaluate('window.__fixtureRows.companies[0].name='+JSON.stringify(sentinel));await click('#work-refresh');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'security admin refresh');
+  assert.equal(await evaluate('document.querySelectorAll("[data-audit-untrusted]").length'),0);
+  assert.ok(await evaluate('document.getElementById("work-content").textContent.includes('+JSON.stringify(sentinel)+')'));
+  noErrors('inert untrusted markup');console.log('OK untrusted markup stays text in Business, Studio, administration and form fields');count++;
+
+  // Optional independent axe-core audit, installed only in the isolated CI runner.
+  if(process.env.AXE_SOURCE){
+   const axeSource=fs.readFileSync(process.env.AXE_SOURCE,'utf8');
+   const results=[];
+   async function axeAudit(label){
+    await evaluate(axeSource+'\n;true');
+    const findings=await evaluate(`(async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']},resultTypes:['violations','incomplete','passes']});return {version:r.testEngine.version,passes:r.passes.length,incomplete:r.incomplete.map(x=>({id:x.id,nodes:x.nodes.length})),violations:r.violations.map(x=>({id:x.id,impact:x.impact,nodes:x.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))}})()`);
+    results.push({label,...findings});console.log('AXE '+JSON.stringify({label,version:findings.version,passes:findings.passes,incomplete:findings.incomplete,violations:findings.violations.map(x=>({id:x.id,impact:x.impact,nodes:x.nodes.slice(0,8)}))}));
+   }
+   for(const size of [{width:1440,height:900,deviceScaleFactor:1,mobile:false},{width:393,height:852,deviceScaleFactor:3,mobile:true}]){
+    await rpc('Emulation.setDeviceMetricsOverride',size);
+    const label=' '+size.width+'px';
+    for(const page of ['index.html','demo-auto.html','demo-beaute.html','demo-artisan.html','demo-restaurant.html','demo-location.html','demo-sport.html','studio.html','prototype.html','stripe-test-result.html','offline-studio.html','404.html']){
+     await navigate(page);await axeAudit(page+label);
+    }
+    for(const [page,selector] of [['business.html','#work-view'],['studio-prive.html','#private-view'],['business-admin.html','#work-view'],['company-billing.html?company=20000000-0000-4000-8000-000000000001','#billing-view'],['studio-stripe.html','#stripe-private'],['backup.html','#backup-create'],['notifications.html?space=business&company=20000000-0000-4000-8000-000000000001','#notify-view'],['entreprise.html?site=fixture-alpha','#site-view']]){
+     await navigate(page);await until(()=>visible(selector),'axe '+page);await axeAudit(page+label);
+    }
+   }
+   await rpc('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:3,mobile:true});
+   for(const [page,selector] of [['business.html?audit-locked=1','#auth-view'],['studio-prive.html?audit-locked=1','#login-view'],['business-admin.html?audit-locked=1','#auth-view']]){
+    await navigate(page);await until(()=>visible(selector),'axe locked '+page);await axeAudit(page);
+   }
+   await navigate('business.html');await until(()=>visible('#work-view'),'axe form Business');await click('.menu-ws');await click('#work-nav [data-tab="tasks"]');await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'axe task load');await click('#work-content [data-action=add]');await axeAudit('Business task form mobile');
+   await navigate('studio-prive.html');await until(()=>visible('#private-view'),'axe form Studio');await click('.menu-ws');await click('#live-nav [data-tab="prospects"]');await until(()=>evaluate('!document.getElementById("live-refresh").disabled'),'axe prospect load');await click('#live-content [data-action=add]');await axeAudit('Studio prospect form mobile');
+   const summary={views:results.length,violationViews:results.filter(x=>x.violations.length).length,violationRules:[...new Set(results.flatMap(x=>x.violations.map(y=>y.id)))],incompleteViews:results.filter(x=>x.incomplete.length).length};
+   console.log('AXE SUMMARY '+JSON.stringify(summary));
+   assert.equal(summary.violationViews,0,'Axe found reproducible violations; inspect per-view logs. Incomplete findings require human review.');
+   count++;
+  }
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}
 }

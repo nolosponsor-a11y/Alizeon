@@ -105,3 +105,40 @@ jobs:
           persist-credentials: false
       - name: Navigateur reel (PC et mobile simule)
         run: node tests/browser-smoke.cjs
+
+  accessibility-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned audit-only engine
+        run: npm install --prefix "$RUNNER_TEMP/alizeon-axe" --ignore-scripts --no-audit --no-fund --save-exact axe-core@4.14.1
+      - name: WCAG automated audit with fictional backend
+        run: AXE_SOURCE="$RUNNER_TEMP/alizeon-axe/node_modules/axe-core/axe.min.js" node tests/browser-smoke.cjs
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compare exact public SDK bundle and inspect advisory database
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          cd "$tmp"
+          npm pack --ignore-scripts @supabase/supabase-js@2.119.2 >/dev/null
+          tar -xzf supabase-supabase-js-2.119.2.tgz package/dist/umd/supabase.js
+          curl --fail --silent --show-error --max-time 25 --proto '=https' 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js' -o cdn.js
+          cmp package/dist/umd/supabase.js cdn.js
+          printf 'SDK_SRI=sha384-'
+          openssl dgst -sha384 -binary cdn.js | openssl base64 -A
+          printf '\n'
+          printf '{"name":"alizeon-dependency-audit","version":"1.0.0","private":true,"dependencies":{"@supabase/supabase-js":"2.119.2"}}\n' > package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=moderate --json
