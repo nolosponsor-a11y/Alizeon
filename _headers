@@ -65,8 +65,6 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
-/entreprise.html
-  X-Robots-Tag: noindex, nofollow
 /studio.webmanifest
   Cache-Control: no-cache
 
