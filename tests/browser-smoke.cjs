@@ -236,6 +236,20 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
    await until(()=>evaluate('!document.getElementById("live-refresh").disabled'),'settings saved');assert.equal(await evaluate('window.__fixtureRows.studio_settings[0].client_goal'),12);
    noErrors(label+' Studio forms');console.log('OK '+label+' Studio eight create/edit round trips and settings');count++;
   }
+
+  await rpc('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:3,mobile:true});
+  await navigate('studio.html');
+  await until(()=>visible('.menu-ws'),'demo keyboard menu');
+  await evaluate('document.querySelector(".menu-ws").focus()');
+  async function key(name,code,vk){await rpc('Input.dispatchKeyEvent',{type:'keyDown',key:name,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});await rpc('Input.dispatchKeyEvent',{type:'keyUp',key:name,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});}
+  await key('Enter','Enter',13);assert.equal(await evaluate('document.querySelector(".menu-ws").getAttribute("aria-expanded")'),'true');assert.equal(await evaluate('document.querySelector(".menu-ws").getAttribute("aria-controls")'),'studio-nav');
+  await key('Escape','Escape',27);assert.equal(await evaluate('document.querySelector(".menu-ws").getAttribute("aria-expanded")'),'false');assert.equal(await evaluate('document.activeElement===document.querySelector(".menu-ws")'),true);
+  await key('Enter','Enter',13);await click('#studio-nav [data-tab="prospects"]');await click('#studio-content [data-action="add"]');
+  assert.equal(await visible('#studio-dialog'),true);
+  const ax=await rpc('Accessibility.getFullAXTree');assert.ok(ax.nodes.some(n=>n.role?.value==='dialog'&&n.name?.value==='Fiche Studio démo'&&!n.ignored));
+  await key('Tab','Tab',9);assert.equal(await evaluate('document.getElementById("studio-dialog").contains(document.activeElement)'),true);
+  await key('Escape','Escape',27);assert.equal(await visible('#studio-dialog'),false);
+  noErrors('demo keyboard navigation');console.log('OK keyboard menu open/close, focus return, named demo dialog and native Escape');count++;
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}
 }
