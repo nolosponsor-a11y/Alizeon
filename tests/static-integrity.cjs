@@ -27,6 +27,13 @@ for(const name of files){
   assert.match(m[0],/\bcrossorigin=["']anonymous["']/i,name+' SDK crossorigin missing');
   externalScripts++;
  }
+ const csp=Array.from(html.matchAll(/<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*content="([^"]+)"[^>]*>/gi));
+ assert.equal(csp.length,1,name+' missing or duplicate CSP');
+ const policy=csp[0][1].split(';').map(s=>s.trim()).filter(Boolean);
+ const directives=new Map(policy.map(s=>[s.split(/\s+/)[0],s.split(/\s+/).slice(1)]));
+ for(const k of ['default-src','base-uri','form-action','object-src'])assert.deepEqual(directives.get(k),["'none'"],name+' restrictive '+k);
+ const script=directives.get('script-src');assert.ok(script?.length&&script.every(x=>["'none'","'self'","https://cdn.jsdelivr.net"].includes(x)),name+' insecure script source');
+ assert.doesNotMatch(html,/<[a-z][^>]*\son[a-z]+=["']/i,name+' inline event handler');
  const seen=new Set();
  for(const m of html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)){assert.ok(!seen.has(m[1]),name+' duplicate ID: '+m[1]);seen.add(m[1]);ids++;}
  for(const m of html.matchAll(/<(?:script|link|img|a|source)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi))checkLocal(name,m[1]);

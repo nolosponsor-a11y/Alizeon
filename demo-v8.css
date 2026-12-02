@@ -11,7 +11,7 @@ body[data-demo] #main .v8-hero em{color:var(--v8-accent)}
 body[data-demo] #main .v8-hero p{color:var(--v8-ink);max-width:38ch;line-height:1.65}
 body[data-demo] #main .v8-art{width:100%;margin:0;display:grid;place-items:center;min-height:180px;background:var(--v8-panel);overflow:hidden}
 body[data-demo] #main .v8-art svg{display:block;width:100%;height:auto;max-height:430px}
-body[data-demo] #main .v8-art figcaption{font-size:.72rem;opacity:.7;padding:.5rem}
+body[data-demo] #main .v8-art figcaption{font-size:.72rem;opacity:.9;padding:.5rem}
 body[data-demo] #main .v8-kicker{font-size:.74rem;letter-spacing:.15em;font-weight:700;color:var(--v8-accent)}
 body[data-demo] #main .v8-story{padding:clamp(1.6rem,4vw,3rem) 0;max-width:1100px;width:calc(100% - 2rem);margin:auto}
 body[data-demo] #main .v8-story h2{color:var(--v8-ink);font-size:clamp(1.65rem,3vw,2.7rem);margin:.6rem 0 1.4rem}
