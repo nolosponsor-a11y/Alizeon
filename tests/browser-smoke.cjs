@@ -240,8 +240,9 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   await rpc('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:3,mobile:true});
   await navigate('studio.html');
   await until(()=>visible('.menu-ws'),'demo keyboard menu');
-  await evaluate('document.querySelector(".menu-ws").focus()');
-  async function key(name,code,vk){await rpc('Input.dispatchKeyEvent',{type:'keyDown',key:name,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});await rpc('Input.dispatchKeyEvent',{type:'keyUp',key:name,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});}
+  await rpc('Page.bringToFront');await rpc('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await evaluate('document.querySelector(".menu-ws").focus()');assert.equal(await evaluate('document.activeElement===document.querySelector(".menu-ws")'),true);
+  async function key(name,code,vk){const p={key:name,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk};await rpc('Input.dispatchKeyEvent',{type:'keyDown',...p,...(name==='Enter'?{text:'\r',unmodifiedText:'\r'}:name===' '?{text:' ',unmodifiedText:' '}: {})});await rpc('Input.dispatchKeyEvent',{type:'keyUp',...p});}
   await key('Enter','Enter',13);assert.equal(await evaluate('document.querySelector(".menu-ws").getAttribute("aria-expanded")'),'true');assert.equal(await evaluate('document.querySelector(".menu-ws").getAttribute("aria-controls")'),'studio-nav');
   await key('Escape','Escape',27);assert.equal(await evaluate('document.querySelector(".menu-ws").getAttribute("aria-expanded")'),'false');assert.equal(await evaluate('document.activeElement===document.querySelector(".menu-ws")'),true);
   await key('Enter','Enter',13);await click('#studio-nav [data-tab="prospects"]');await click('#studio-content [data-action="add"]');
