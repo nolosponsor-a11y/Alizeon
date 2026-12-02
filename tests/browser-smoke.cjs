@@ -1,0 +1,68 @@
+'use strict';
+// A real Chromium engine, local static files only. No Supabase or Stripe traffic.
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),assert=require('node:assert/strict');
+const {spawn,execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+async function until(fn,label,ms=12000){const end=Date.now()+ms;let last;while(Date.now()<end){try{const v=await fn();if(v)return v;}catch(e){last=e;}await sleep(75);}throw Error(label+(last?' : '+last.message:''));}
+function executable(){for(const b of [process.env.CHROME_BIN,'google-chrome','chromium','chromium-browser'].filter(Boolean)){try{return execFileSync('which',[b],{encoding:'utf8'}).trim();}catch{}}throw Error('Chromium executable unavailable');}
+async function main(){
+ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'alizeon-browser-'));
+ const server=http.createServer((req,res)=>{
+  let pathname;try{pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);}catch{res.writeHead(400).end();return;}
+  if(pathname==='/')pathname='/index.html';
+  const file=path.resolve(root,'.'+pathname);
+  if(!['GET','HEAD'].includes(req.method)||!file.startsWith(root+path.sep)||!mime[path.extname(file)]||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}
+  res.writeHead(200,{'Content-Type':mime[path.extname(file)],'Cache-Control':'no-store'});
+  if(req.method==='HEAD')res.end();else fs.createReadStream(file).pipe(res);
+ });
+ let chrome,ws;
+ try{
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+  const origin='http://127.0.0.1:'+server.address().port;
+  chrome=spawn(executable(),['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','about:blank'],{stdio:'ignore'});
+  const port=await until(()=>{const f=path.join(profile,'DevToolsActivePort');return fs.existsSync(f)&&Number(fs.readFileSync(f,'utf8').split('\n')[0]);},'Chrome debugging port');
+  const target=await until(async()=>{const r=await fetch('http://127.0.0.1:'+port+'/json/list');return (await r.json()).find(t=>t.type==='page'&&t.webSocketDebuggerUrl)},'Chrome page');
+  ws=new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('WebSocket connection timeout')),10000);ws.addEventListener('open',()=>{clearTimeout(timeout);resolve()},{once:true});ws.addEventListener('error',()=>{clearTimeout(timeout);reject(Error('WebSocket connection failed'))},{once:true});});
+  let id=0;const pending=new Map(),errors=[];
+  function rpc(method,params={}){return new Promise((resolve,reject)=>{const n=++id,t=setTimeout(()=>{pending.delete(n);reject(Error('CDP timeout: '+method));},10000);pending.set(n,{resolve,reject,t});ws.send(JSON.stringify({id:n,method,params}));});}
+  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.t);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);return;}
+   if(m.method==='Runtime.exceptionThrown'){const d=m.params.exceptionDetails;errors.push(d.exception?.description||d.text);}
+   if(m.method==='Fetch.requestPaused'){const {requestId,request}=m.params,allow=request.url.startsWith(origin+'/')||/^(?:data:|blob:|about:)/.test(request.url);rpc(allow?'Fetch.continueRequest':'Fetch.failRequest',allow?{requestId}:{requestId,errorReason:'BlockedByClient'}).catch(e=>errors.push(e.message));}
+  });
+  await rpc('Runtime.enable');await rpc('Page.enable');await rpc('Fetch.enable',{patterns:[{urlPattern:'*',requestStage:'Request'}]});
+  async function evaluate(expression){const r=await rpc('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
+  async function navigate(page){errors.length=0;const url=origin+'/'+page;const n=await rpc('Page.navigate',{url});assert.ok(!n.errorText,n.errorText);await until(()=>evaluate('location.href==='+JSON.stringify(url)+'&&document.readyState==="complete"'),'Page '+page);await sleep(120);}
+  async function click(selector){const ok=await evaluate('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');if(!b||b.disabled||!b.getClientRects().length)return false;b.click();return true})()');assert.ok(ok,'Unavailable button '+selector);}
+  async function visible(page){return evaluate('(()=>{const e=document.querySelector('+JSON.stringify(page)+');return !!e&&!e.hidden&&e.getClientRects().length>0})()');}
+  async function layout(width,label){const d=await evaluate('({width:document.documentElement.scrollWidth,body:document.body.scrollWidth,client:document.documentElement.clientWidth,inner:window.innerWidth,overflow:[...document.querySelectorAll("body *")].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().right>'+width+'+3).slice(0,8).map(e=>e.tagName+"."+String(e.className).slice(0,80))})');assert.ok(Math.max(d.width,d.body)<=width+3,label+' horizontal overflow '+JSON.stringify(d));}
+  function noErrors(label){assert.deepEqual(errors,[],label+' JavaScript exceptions');}
+  const submitFake=`(()=>{
+   const $=id=>document.getElementById(id),shift=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)},change=e=>e.dispatchEvent(new Event('change',{bubbles:true}));
+   if($('booking')){const date=$('date'),base=date.min;let slot;for(let i=0;i<7&&!slot;i++){date.value=shift(base,i);change(date);slot=$('slots').querySelector('button:not(:disabled)')}if(!slot)throw Error('No fictional slot');slot.click();$('booking').requestSubmit();}
+   else if($('quote-form'))$('quote-form').requestSubmit();
+   else if($('rental-form')){const start=$('start'),end=$('end'),vehicle=$('vehicle'),base=start.min;let available=false;for(let i=0;i<7&&!available;i++){start.value=shift(base,i);change(start);end.value=shift(start.value,1);change(end);for(const v of [...vehicle.options].map(o=>o.value)){vehicle.value=v;change(vehicle);if($('rental-price').textContent.includes('Total fictif')){available=true;break}}}if(!available)throw Error('No fictional vehicle');$('rental-form').requestSubmit();}
+   const status=$('booking-status')||$('quote-status')||$('rental-status'),list=$('booking-list')||$('quote-list');return {status:status.textContent,request:list.querySelector('li span')?.textContent?.match(/^#\\d+/)?.[0]||null};
+  })()`;
+  let count=0;
+  for(const size of [{width:1440,height:900,deviceScaleFactor:1,mobile:false},{width:393,height:852,deviceScaleFactor:3,mobile:true}]){
+   const label=size.mobile?'mobile 393px':'desktop 1440px';await rpc('Emulation.setDeviceMetricsOverride',size);
+   await navigate('index.html');await layout(size.width,label+' home');
+   if(size.mobile){await click('.menu-toggle');assert.equal(await evaluate('document.querySelector(".menu-toggle").getAttribute("aria-expanded")'),'true');await click('.menu-toggle');assert.equal(await evaluate('document.querySelector(".menu-toggle").getAttribute("aria-expanded")'),'false');}
+   await click('.choose[data-plan="Pro"]');assert.equal(await evaluate('document.getElementById("offre").value'),'Pro');await click('#account-info');assert.equal(await evaluate('document.getElementById("account-dialog").open'),true);await evaluate('document.getElementById("account-dialog").close()');noErrors(label+' home');console.log('OK '+label+' homepage navigation');count++;
+   for(const demo of ['auto','beaute','artisan','restaurant','location','sport']){
+    await navigate('demo-'+demo+'.html');assert.ok(await visible('[data-v8-page="home"]'));await layout(size.width,label+' '+demo+' home');
+    await click('[data-v8-nav="catalog"]');assert.ok(await visible('[data-v8-page="catalog"]'));await layout(size.width,label+' '+demo+' catalog');
+    await click('[data-v8-nav="reserve"]');assert.ok(await visible('[data-v8-page="reserve"]'));await layout(size.width,label+' '+demo+' reservation');
+    const result=await evaluate(submitFake);assert.ok(result.status.includes('Demande fictive enregistrée'),label+' '+demo+' '+JSON.stringify(result));assert.ok(result.request,'Fictional request not visible');
+    await click('#view-pro');assert.ok(await visible('#pro-view'));await layout(size.width,label+' '+demo+' workspace');
+    await click('#pro-view button[data-action="tab"][data-id="requests"]');assert.ok(await evaluate('Array.from(document.querySelectorAll("#pro-view .pro-card h3")).some(h=>h.textContent.startsWith('+JSON.stringify(result.request+' ·')+'))'));
+    await layout(size.width,label+' '+demo+' requests');await click('#view-client');assert.ok(await visible('#main'));noErrors(label+' '+demo);
+    console.log('OK '+label+' '+demo+' client-to-workspace fictional request');count++;
+   }
+  }
+  console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
+ }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

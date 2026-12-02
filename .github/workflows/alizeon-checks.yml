@@ -61,3 +61,13 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: bash tests/restore-rehearsal.sh
+  browser-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Navigateur reel (PC et mobile simule)
+        run: node tests/browser-smoke.cjs
