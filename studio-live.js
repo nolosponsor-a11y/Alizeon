@@ -138,7 +138,7 @@ async function mutation(fn,success,form=false){
 }
 async function save(k,id,raw){
  const x=M.payload(k,raw);
- if(k==='clients'){await globalThis.AB.writeResult(()=>sb.rpc('studio_save_client',{p_id:id||null,p_name:x.name,p_sector:x.sector,p_contact:x.contact,p_email:x.email,p_status:x.status,p_notes:x.notes}));return;}
+ if(k==='clients'){const args={p_id:id||null,p_name:x.name,p_sector:x.sector,p_contact:x.contact,p_email:x.email,p_status:x.status,p_notes:x.notes};if(id){const cv=company(id)?.row_version,sv=rec(k,id)?.row_version;if(!Number.isSafeInteger(cv)||!Number.isSafeInteger(sv))throw Error('Version de fiche indisponible. Actualisez.');Object.assign(args,{p_company_version:cv,p_client_version:sv});}await globalThis.AB.writeResult(()=>sb.rpc(id?'studio_save_client_checked':'studio_save_client',args));return;}
  if(k==='subscriptions'){
   const old=id?rec(k,id):null;if(old&&old.company_id!==x.company_id)throw Error('Le client d’un abonnement existant ne peut pas être modifié.');
   if(x.status==='Actif'&&client(x.company_id)?.status!=='Actif')throw Error('Le client doit être actif.');

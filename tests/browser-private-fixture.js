@@ -5,10 +5,10 @@
  const admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
  const row=(id,company_id,x)=>({id,company_id,row_version:0,created_at:'2026-12-01T10:00:00Z',...x});
  const rows={
- companies:[{id:c1,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
- company_members:[{company_id:c1,user_id:uid,role:'owner'},{company_id:c2,user_id:uid,role:'owner'}],
+ companies:[{id:c1,row_version:0,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,row_version:0,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
+ company_members:[{company_id:c1,user_id:uid,row_version:0,role:'owner'},{company_id:c2,user_id:uid,row_version:0,role:'owner'}],
  studio_admins:admin?[{user_id:uid}]:[],
- studio_clients:[{company_id:c1,status:'Actif',contact:'Contact Alpha'},{company_id:c2,status:'Actif'}],
+ studio_clients:[{company_id:c1,row_version:0,status:'Actif',contact:'Contact Alpha'},{company_id:c2,row_version:0,status:'Actif'}],
  studio_settings:[{id:1,row_version:0,name:'Studio fictif',client_goal:10,notes:'Note des paramètres'}],
  studio_prospects:[{id:'sp1',row_version:0,name:'Prospect fictif',status:'Contacté',sector:'Automobile',created_at:'2026-12-01',notes:'Note prospect privée'}],
  studio_sites:[row('ss1',c1,{name:'Site Alpha',status:'En création',due:'2026-12-05'})],

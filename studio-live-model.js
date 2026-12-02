@@ -39,7 +39,7 @@ function loadPlan(tab){
  if(tab==='home'){
   add('companies','id,name');add('clients','company_id,status');add('prospects','id,status');add('sites','id,status');add('subscriptions',sub);add('finance',fin);add('planning','id,company_id,label,status,day,time_of_day');add('support','id,company_id,label,status');
  }else if(tab!=='settings'&&Object.hasOwn(status,tab)){
-  add('companies','id,name,sector');add('clients','company_id,status');add(tab);
+  add('companies',tab==='clients'?'id,name,sector,row_version':'id,name,sector');add('clients','company_id,status');add(tab);
   if(tab==='clients')add('sites','id,company_id');
   if(tab==='finance')add('subscriptions',sub);
   if(tab==='subscriptions')add('finance',fin);

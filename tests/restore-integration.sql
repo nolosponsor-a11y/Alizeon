@@ -172,3 +172,28 @@ BEGIN
  RAISE NOTICE 'OK Studio settings revision conflict';
 END $settings$;
 ROLLBACK;
+
+BEGIN;
+DO $client_versions$
+DECLARE cid uuid:='20000000-0000-4000-8000-000000000001'; cv bigint; sv bigint; blocked boolean:=false;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT row_version INTO cv FROM public.companies WHERE id=cid;
+ SELECT row_version INTO sv FROM public.studio_clients WHERE company_id=cid;
+ PERFORM public.studio_save_client_checked(cid,'Updated fictional company','Automobile',NULL,NULL,'Actif','test',cv,sv);
+ BEGIN
+  PERFORM public.studio_save_client_checked(cid,'Stale fictional company','Automobile',NULL,NULL,'Actif','test',cv,sv);
+ EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked OR NOT EXISTS(SELECT 1 FROM public.companies WHERE id=cid AND name='Updated fictional company' AND row_version>cv) THEN RAISE EXCEPTION 'Client revision conflict failed'; END IF;
+ EXECUTE 'RESET ROLE';
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ blocked:=false;
+ BEGIN PERFORM public.studio_save_client_checked(cid,'Unauthorized','Automobile',NULL,NULL,'Actif','',cv,sv);
+ EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Owner called admin RPC'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK checked client edit and admin-only RPC';
+END $client_versions$;
+ROLLBACK;
