@@ -79,3 +79,8 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Vérifier qu'une fiche ouverte avant un changement de formule ou métier est refusée et qu'une nouvelle ouverture présente les champs adaptés.
 - [ ] En cas d'écriture non confirmée, reconnecter le bon compte, vérifier la fiche ou la demande avant toute nouvelle saisie. Ne pas provoquer volontairement une coupure pendant une opération réelle ou un paiement.
 - [ ] Tester les réponses aux demandes de modification, les mises à jour d'accès et les invitations avec des comptes fictifs ; vérifier l'état avant un éventuel renvoi.
+
+## K. Modifications concurrentes
+- [ ] Ouvrir une même fiche fictive de tâche ou de prospect sur deux sessions autorisées et modifier les deux. Vérifier que la seconde sauvegarde de la version ancienne est refusée et qu'une actualisation montre la version enregistrée.
+- [ ] Vérifier que les créations restent possibles et que les sauvegardes historiques restent lisibles. Ne pas effectuer ce test sur de vraies fiches client.
+- [ ] Confirmer que le frontend Cloudflare correspond à la révision GitHub validée : les anciennes versions du frontend n'utilisent pas encore la condition de révision.

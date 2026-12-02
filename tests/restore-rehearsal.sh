@@ -33,3 +33,36 @@ db alizeon_ci_restore -q < tests/restore-checks.sql
 echo "OK restored RLS, triggers and excluded data"
 db alizeon_ci_restore -q < tests/restore-integration.sql
 echo 'OK isolated business integration and load scenarios'
+
+# Two independent authenticated connections competing for the same revision.
+# The restored database is disposable, and no credentials for a remote DB exist here.
+fixture_id='40000000-0000-4000-8000-000000000001'
+version="$(db alizeon_ci_restore -Atq -c "SELECT row_version FROM public.business_catalog WHERE id='$fixture_id'")"
+[[ "$version" =~ ^[0-9]+$ ]]
+version_writer() {
+ local name="$1" delay="$2"
+ db alizeon_ci_restore -Atq <<SQL
+BEGIN;
+SET LOCAL statement_timeout='15s';
+SET LOCAL request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+WITH changed AS (
+ UPDATE public.business_catalog SET name='$name'
+ WHERE id='$fixture_id' AND row_version=$version
+ RETURNING id
+) SELECT count(*) FROM changed;
+SELECT pg_sleep($delay);
+COMMIT;
+SQL
+}
+version_writer 'Concurrent writer A' 2 > "$tmp/writer-a" &
+writer_a=$!
+version_writer 'Concurrent writer B' 0 > "$tmp/writer-b" &
+writer_b=$!
+wait "$writer_a"
+wait "$writer_b"
+results="$(cat "$tmp/writer-a" "$tmp/writer-b" | grep -E '^[01]$' | sort | tr '\n' ' ')"
+[[ "$results" == '0 1 ' ]]
+final_version="$(db alizeon_ci_restore -Atq -c "SELECT row_version FROM public.business_catalog WHERE id='$fixture_id'")"
+[[ "$final_version" == "$((version+1))" ]]
+echo 'OK two independent writers: one accepted, one rejected, one revision increment'
