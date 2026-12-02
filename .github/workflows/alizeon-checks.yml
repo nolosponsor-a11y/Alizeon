@@ -13,7 +13,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -59,6 +59,12 @@ jobs:
         run: node tests/public-secrets.cjs
       - name: Construction du site public
         run: node scripts/build-public.cjs && node tests/public-build.cjs
+      - name: Lecteur PDF du runner
+        run: |
+          if ! command -v pdfinfo >/dev/null || ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
       - name: Totaux financiers et PDF de brouillon
         run: node tests/finance-pdf.cjs
       - name: Parcours Checkout et portail test
