@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root={};new Function('globalThis',fs.readFileSync(path.resolve(__dirname,'../studio-live-model.js'),'utf8'))(root);
+const M=root.AlizeonLiveModel,p=t=>Object.fromEntries(M.loadPlan(t).map(x=>[x.key,x.columns]));
+assert.deepEqual(p('settings'),{settings:'*'});console.log('OK settings alone');
+const home=p('home');assert.ok(!home.documents);assert.equal(home.prospects,'id,status');assert.equal(home.companies,'id,name');assert.match(home.finance,/entry_date/);console.log('OK dashboard only summary fields');
+assert.equal(p('clients').clients,'*');assert.equal(p('clients').sites,'id,company_id');assert.equal(p('documents').documents,'*');assert.equal(p('documents').clients,'company_id,status');assert.ok(!p('documents').finance);console.log('OK client site count and document references');
+assert.equal(p('subscriptions').subscriptions,'*');assert.match(p('subscriptions').finance,/subscription_id,period/);assert.equal(p('finance').finance,'*');assert.match(p('finance').subscriptions,/plan,next_due/);console.log('OK finance and subscription dependencies');
+const full={clients:[{company_id:'a',status:'Actif'}],prospects:[{id:'p',status:'Contacté'}],sites:[{id:'s',status:'En création'}],subscriptions:[{id:'s',company_id:'a',status:'Actif',plan:'Pro',next_due:'2026-12-01'}],finance:[{id:'f',kind:'Recette',amount_cents:5000,entry_date:'2026-12-01'},{id:'d',kind:'Dépense',amount_cents:500,entry_date:'2026-12-01'}]};
+const projected=Object.fromEntries(Object.entries(full).map(([k,rows])=>[k,rows.map(r=>Object.fromEntries(home[k].split(',').filter(c=>Object.hasOwn(r,c)).map(c=>[c,r[c]])))]));assert.deepEqual(M.stats(full,'2026-12-02'),M.stats(projected,'2026-12-02'));console.log('OK dashboard totals identical to full rows');
+console.log('5 Studio module loading scenario groups passed');

@@ -92,6 +92,16 @@ async function main(){
    await evaluate('(()=>{const e=document.getElementById("company-search");e.value="Beta";e.dispatchEvent(new Event("input",{bubbles:true}))})()');assert.equal(await evaluate('document.querySelectorAll("#company-list .record").length'),1);await click('#company-list [data-action=manage]');await until(ready,'load admin detail');q=await queries();assert.ok(q.some(x=>x.table==='business_site_change_requests'&&x.columns.includes('message')&&x.filters.some(f=>f[0]==='company_id'&&f[2]==='20000000-0000-4000-8000-000000000002')));
    await click('.company-tabs [data-section=site]');assert.match(await text(),/Modification Beta/);assert.doesNotMatch(await text(),/Modification Alpha/);await click('#work-content [data-action=back]');assert.equal(await evaluate('document.querySelectorAll("#company-list .record").length'),1);
    noErrors(label+' private admin');console.log('OK '+label+' private administration search and selected company details (mock backend)');count++;
+   await navigate('studio-prive.html');await until(()=>visible('#private-view'),label+' Studio workspace');
+   const studioReady=()=>evaluate('!document.getElementById("live-refresh").disabled');
+   const studioText=()=>evaluate('document.getElementById("live-content").textContent');
+   q=await queries();assert.ok(q.some(x=>x.table==='studio_prospects'&&x.columns==='id,status'));assert.ok(!q.some(x=>x.table==='studio_documents'));assert.match(await studioText(),/Studio|Clients actifs/);assert.doesNotMatch(await studioText(),/Note prospect privée/);
+   async function studioTab(k){if(size.mobile)await click('.menu-ws');await click('#live-nav [data-tab="'+k+'"]');await until(studioReady,'Studio load '+k);}
+   await studioTab('clients');q=await queries();assert.ok(q.some(x=>x.table==='studio_sites'&&x.columns==='id,company_id'));assert.match(await studioText(),/1 site\(s\)/);assert.ok(!q.some(x=>x.table==='studio_finance'));
+   await studioTab('documents');q=await queries();assert.ok(q.some(x=>x.table==='studio_documents'&&x.columns==='*'));assert.match(await studioText(),/Brouillon fictif/);assert.ok(!q.some(x=>x.table==='studio_prospects'));await click('#live-content [data-action=preview]');assert.equal(await evaluate('document.getElementById("live-dialog").open'),true);await click('#live-dialog [data-action=close]');
+   await studioTab('subscriptions');q=await queries();assert.ok(q.some(x=>x.table==='studio_finance'&&x.columns.includes('subscription_id,period')));assert.match(await studioText(),/Premium/);
+   await studioTab('settings');q=await queries();assert.ok(q.some(x=>x.table==='studio_settings'));assert.ok(!q.some(x=>x.table==='studio_finance'));assert.equal(await evaluate('document.querySelector("#live-settings input[name=name]").value'),'Studio fictif');noErrors(label+' private Studio');console.log('OK '+label+' private Studio module navigation and dependencies (mock backend)');count++;
+
   }
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}

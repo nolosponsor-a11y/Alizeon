@@ -32,5 +32,19 @@ function payload(k,raw){
  if(k==='documents'){out.company_id=company();out.label=required('label');out.kind=pick('kind',['Devis','Contrat','Facture']);out.document_date=date('document_date');out.amount_cents=amount(raw.amount,true);}
  return out;
 }
-root.AlizeonLiveModel={plans,sectors,status,money,today,day,amount,table,primary,stats,payload};
+function loadPlan(tab){
+ const fields=new Map([['settings','*']]);
+ const add=(k,columns='*')=>fields.set(k,columns);
+ const sub='id,company_id,status,plan,next_due',fin='id,kind,amount_cents,entry_date,subscription_id,period';
+ if(tab==='home'){
+  add('companies','id,name');add('clients','company_id,status');add('prospects','id,status');add('sites','id,status');add('subscriptions',sub);add('finance',fin);add('planning','id,company_id,label,status,day,time_of_day');add('support','id,company_id,label,status');
+ }else if(tab!=='settings'&&Object.hasOwn(status,tab)){
+  add('companies','id,name,sector');add('clients','company_id,status');add(tab);
+  if(tab==='clients')add('sites','id,company_id');
+  if(tab==='finance')add('subscriptions',sub);
+  if(tab==='subscriptions')add('finance',fin);
+ }
+ return Array.from(fields,([key,columns])=>({key,table:table[key],primary:primary(key),columns}));
+}
+root.AlizeonLiveModel={loadPlan,plans,sectors,status,money,today,day,amount,table,primary,stats,payload};
 })(globalThis);

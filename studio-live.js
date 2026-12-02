@@ -6,12 +6,12 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'lt','>':'gt'
 const money=M.money,day=M.day;
 const tabs=[['home','Vue générale','⌂'],['prospects','Prospects','◎'],['clients','Mes clients','♙'],['sites','Mes sites','▣'],['subscriptions','Abonnements','↻'],['finance','Finances','€'],['planning','Planning','▦'],['support','Assistance','✉'],['documents','Documents','▤'],['settings','Paramètres','⚙']];
 const descriptions={prospects:'Suivez vos prospects et convertissez-les en clients.',clients:'Les entreprises réellement enregistrées dans Alizéon.',sites:'Suivez la conception et la mise en ligne de vos sites.',subscriptions:'Suivez les échéances et enregistrez les paiements effectivement reçus hors plateforme.',finance:'Recettes et dépenses enregistrées manuellement. Aucun prélèvement.',planning:'Organisez vos rendez-vous et vos tâches.',support:'Suivez les demandes d’assistance.',documents:'Fiches de préparation internes, sans valeur de facture officielle.'};
-let sb=null,data=null,user=null,tab='home',filter='Tous',search='',busy=false,epoch=0,edit=null,visibleLimit=40;
+let sb=null,data=null,user=null,tab='home',filter='Tous',search='',busy=false,epoch=0,edit=null,visibleLimit=40,pendingUserId=null;
 const status=(message,error=false,where='live-status')=>{const el=$(where);el.textContent=message;el.classList.toggle('error',error);};
 const err=e=>e?.message||'Une erreur est survenue.';
 const result=r=>{if(r.error)throw r.error;return r.data;};
 function setBusy(v){busy=v;content.classList.toggle('live-busy',v);$('live-refresh').disabled=v;$('login-submit').disabled=v;const b=$('live-save');if(b)b.disabled=v;}
-function lock(message='',error=false){epoch++;user=null;data=null;edit=null;content.replaceChildren();nav.replaceChildren();$('live-email').textContent='';if(dialog.open)dialog.close();dc.replaceChildren();privateView.hidden=true;login.hidden=false;$('login-password').value='';setBusy(false);status(message,error,'login-status');globalThis.AlizeonUX?.finish();}
+function lock(message='',error=false){epoch++;user=null;pendingUserId=null;data=null;edit=null;content.replaceChildren();nav.replaceChildren();$('live-email').textContent='';if(dialog.open)dialog.close();dc.replaceChildren();privateView.hidden=true;login.hidden=false;$('login-password').value='';setBusy(false);status(message,error,'login-status');globalThis.AlizeonUX?.finish();}
 const btn=(label,action,id='',primary=false,disabled=false)=>'<button type="button" class="'+(primary?'primary':'mini')+'" data-action="'+action+'" data-id="'+esc(id)+'"'+(disabled?' disabled':'')+'>'+esc(label)+'</button>';
 const heading=(name,desc,action='')=>'<div class="heading live-heading"><div><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div>'+action+'</div>';
 const tag=t=>'<span class="tag '+(['Actif','En ligne','Terminé','Résolu','Prêt','Converti','Recette'].includes(t)?'good':'warn')+'">'+esc(t)+'</span>';
@@ -23,7 +23,13 @@ const company=id=>data.companies.find(c=>c.id===id);
 const cname=id=>company(id)?.name||'Alizéon / interne';
 const client=id=>data.clients.find(c=>c.company_id===id);
 const rec=(k,id)=>data[k].find(r=>String(r[M.primary(k)])===String(id));
-const go=t=>{if(!tabs.some(x=>x[0]===t)||!data||busy)return;tab=t;globalThis.AlizeonUX?.write('studio-tab:'+user.id,t);filter='Tous';search='';visibleLimit=40;status('');render();window.scrollTo(0,0);};
+async function go(t){
+ if(!tabs.some(x=>x[0]===t)||!data||busy||t===tab)return;
+ const token=epoch;setBusy(true);filter='Tous';search='';visibleLimit=40;content.replaceChildren();status('Chargement de la rubrique…');
+ try{await load(t);if(token===epoch){globalThis.AlizeonUX?.write('studio-tab:'+user.id,tab);render();status('Rubrique chargée.');window.scrollTo(0,0);}}
+ catch(e){if(token===epoch)lock('Chargement impossible. Reconnectez-vous. '+err(e),true);}
+ finally{if(token===epoch)setBusy(false);}
+}
 async function authorize(){
  const u=result(await sb.auth.getUser()).user;
  if(!u||!u.email_confirmed_at||u.is_anonymous)throw Error('Compte non autorisé.');
@@ -31,19 +37,23 @@ async function authorize(){
  if(!admin||admin.user_id!==u.id)throw Error('Ce compte n’a pas accès à Alizéon Studio.');
  return u;
 }
-async function readAll(k){return globalThis.AB.all(sb,M.table[k],M.primary(k));}
-async function load(){
+async function load(requested=null){
  const token=epoch,u=await authorize();if(token!==epoch)throw Error('Session interrompue.');
  if(user&&user.id!==u.id)throw Error('Session modifiée.');
- const all=await Promise.all(Object.keys(M.table).map(async k=>[k,await readAll(k)]));
+ pendingUserId=u.id;
+ const saved=requested||(!user?(new URLSearchParams(location.search).get('tab')||globalThis.AlizeonUX?.read('studio-tab:'+u.id)) :tab);
+ const nextTab=tabs.some(x=>x[0]===saved)?saved:'home';
+ const all=await Promise.all(M.loadPlan(nextTab).map(async({key,table,primary,columns})=>[key,await globalThis.AB.all(sb,table,primary,null,columns)]));
  if(token!==epoch)throw Error('Session interrompue.');
- const next=Object.fromEntries(all);const requests=result(await sb.from('business_site_change_requests').select('id,company_id,message,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(10));if(token!==epoch)throw Error('Session interrompue.');next.pendingSiteChanges=requests;
+ const next=Object.fromEntries(Object.keys(M.table).map(k=>[k,[]]));Object.assign(next,Object.fromEntries(all));
+ next.pendingSiteChanges=nextTab==='home'?result(await sb.from('business_site_change_requests').select('id,company_id,message,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(10)):[];
+ if(token!==epoch)throw Error('Session interrompue.');
  if(next.settings.length!==1)throw Error('Paramètres indisponibles ou accès retiré.');
- user=u;data=next;
+ user=u;pendingUserId=null;tab=nextTab;data=next;
 }
 async function enter(){
  const token=++epoch;globalThis.AlizeonUX?.start();setBusy(true);status('Vérification de la connexion…',false,'login-status');
- try{await load();if(token!==epoch)return;const saved=new URLSearchParams(location.search).get('tab')||globalThis.AlizeonUX?.read('studio-tab:'+user.id);tab=tabs.some(x=>x[0]===saved)?saved:'home';globalThis.AlizeonUX?.write('studio-tab:'+user.id,tab);const currentUrl=new URL(location.href);if(currentUrl.searchParams.has('tab')){currentUrl.searchParams.delete('tab');history.replaceState(null,'',currentUrl.href);}filter='Tous';search='';visibleLimit=40;login.hidden=true;privateView.hidden=false;$('login-password').value='';$('live-email').textContent=user.email;render();status('Données chargées depuis Supabase.');}
+ try{await load();if(token!==epoch)return;globalThis.AlizeonUX?.write('studio-tab:'+user.id,tab);const currentUrl=new URL(location.href);if(currentUrl.searchParams.has('tab')){currentUrl.searchParams.delete('tab');history.replaceState(null,'',currentUrl.href);}filter='Tous';search='';visibleLimit=40;login.hidden=true;privateView.hidden=false;$('login-password').value='';$('live-email').textContent=user.email;render();status('Données chargées depuis Supabase.');}
  catch(e){if(token===epoch){lock(err(e),true);try{await sb.auth.signOut({scope:'local'});}catch{}}}
  finally{if(token===epoch)setBusy(false);globalThis.AlizeonUX?.finish();}
 }
@@ -122,7 +132,7 @@ function openEdit(k,id=''){
 }
 async function mutation(fn,success,form=false){
  if(busy||!user||!data)return;const token=epoch;setBusy(true);let committed=false;
- try{try{await authorize();}catch(e){if(token===epoch)lock('Accès non confirmé. Reconnectez-vous.',true);return;}if(token!==epoch)return;await fn();committed=true;if(token!==epoch)return;if(dialog.open)dialog.close();edit=null;await load();if(token===epoch){render();status(success);}}
+ try{try{const u=await authorize();if(!user||u.id!==user.id)throw Error('Session modifiée.');}catch(e){if(token===epoch)lock('Accès non confirmé. Reconnectez-vous.',true);return;}if(token!==epoch)return;await fn();committed=true;if(token!==epoch)return;if(dialog.open)dialog.close();edit=null;await load();if(token===epoch){render();status(success);}}
  catch(e){if(token!==epoch)return;if(committed){lock('Écriture enregistrée, mais actualisation impossible. Reconnectez-vous pour vérifier. ',true);}else if(form&&$('live-form-error'))$('live-form-error').textContent=err(e);else status(err(e),true);}
  finally{if(token===epoch)setBusy(false);}
 }
@@ -161,6 +171,6 @@ content.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='live-
 dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 if(!globalThis.supabase?.createClient){status('Bibliothèque de connexion indisponible. Actualisez en ligne.',true,'login-status');$('login-submit').disabled=true;globalThis.AlizeonUX?.finish();return;}
 sb=globalThis.supabase.createClient('https://cwahvlahpfnpdkxwptju.supabase.co','sb_publishable_BkOw4KC3S2G7gSWMxxuqow_StIMkYlT',{auth:{storage:sessionStorage,storageKey:'alizeon-studio-live-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')lock('Vous êtes déconnecté.');else if(user&&session?.user?.id!==user.id)lock('Session modifiée. Reconnectez-vous.',true);});
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')lock('Vous êtes déconnecté.');else if((user||pendingUserId)&&session?.user?.id!==(user?.id||pendingUserId))lock('Session modifiée. Reconnectez-vous.',true);});
 (async()=>{try{const session=result(await sb.auth.getSession()).session;if(session)await enter();}catch{lock('Session indisponible. Reconnectez-vous.',true);}finally{globalThis.AlizeonUX?.finish();}})();
 })();

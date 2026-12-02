@@ -2,14 +2,21 @@
 // Browser-only fixture. All reads and identities are fictitious; writes are forbidden.
 (function(){
  const c1='20000000-0000-4000-8000-000000000001',c2='20000000-0000-4000-8000-000000000002',uid='10000000-0000-4000-8000-000000000001';
- const admin=location.pathname.endsWith('business-admin.html'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
+ const admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
  const row=(id,company_id,x)=>({id,company_id,created_at:'2026-12-01T10:00:00Z',...x});
  const rows={
  companies:[{id:c1,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
  company_members:[{company_id:c1,user_id:uid,role:'owner'},{company_id:c2,user_id:uid,role:'owner'}],
  studio_admins:admin?[{user_id:uid}]:[],
- studio_clients:[{company_id:c1,status:'Actif'},{company_id:c2,status:'Actif'}],
- studio_subscriptions:[],
+ studio_clients:[{company_id:c1,status:'Actif',contact:'Contact Alpha'},{company_id:c2,status:'Actif'}],
+ studio_settings:[{id:1,name:'Studio fictif',client_goal:10,notes:'Note des paramètres'}],
+ studio_prospects:[{id:'sp1',name:'Prospect fictif',status:'Contacté',sector:'Automobile',created_at:'2026-12-01',notes:'Note prospect privée'}],
+ studio_sites:[row('ss1',c1,{name:'Site Alpha',status:'En création',due:'2026-12-05'})],
+ studio_subscriptions:[row('sub1',c1,{status:'Actif',plan:'Premium',next_due:'2026-12-15'})],
+ studio_finance:[row('sf1',c1,{kind:'Recette',label:'Paiement fictif',amount_cents:7990,entry_date:'2026-12-01',subscription_id:'sub1',period:'2026-11-15'})],
+ studio_planning:[row('pl1',c1,{label:'Suivi fictif',status:'À faire',day:'2026-12-04'})],
+ studio_support:[row('su1',c1,{label:'Assistance fictive',status:'Ouvert',priority:'Normale'})],
+ studio_documents:[row('doc1',c1,{kind:'Devis',label:'Brouillon fictif',status:'Brouillon',document_date:'2026-12-01',amount_cents:13000,notes:'Note document privée'})],
  business_catalog:[row('a1',c1,{name:'Prestation Alpha',active:true,price_cents:2000}),row('a2',c2,{name:'Prestation Beta',active:true,price_cents:1000})],
  business_contacts:[row('ct1',c1,{name:'Contact Alpha',email:'contact@example.invalid',details:{}})],
  business_resources:[row('r1',c1,{name:'Ressource Alpha',kind:'equipment',status:'available',quantity:1,details:{}})],
