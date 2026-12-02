@@ -1,0 +1,28 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root={};
+const source=fs.readFileSync(path.resolve(__dirname,'..','workspace-tools.js'),'utf8');
+new Function('globalThis','crypto',source)(root,require('node:crypto').webcrypto);
+const T=root.AlizeonTools;
+const names=['companies','company_members','studio_admins','studio_settings','studio_prospects','studio_clients','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_ledger','business_public_sites','business_requests','business_resources','business_site_change_requests','business_site_settings','business_site_revisions','business_tasks','alizeon_audit_log'];
+const tables=Object.fromEntries(names.map(k=>[k,[]]));
+tables.companies=[{id:'c1',name:'Entreprise fictive éà 🚀'},{id:'c2'}];
+tables.business_contacts=[{id:'x',company_id:'c1',name:'Contact fictif'}];
+tables.business_requests=[{id:'r',company_id:'c1',contact_id:'x'}];
+const sample={format:'alizeon-data-export-v2',exported_at:'2026-12-02T00:00:00Z',tables};
+const pass='Mot-de-passe-Test-Unique-2026';
+(async()=>{
+ let n=0;const ok=s=>{n++;console.log('OK '+s)};
+ assert.equal(T.inspectSnapshot(sample).errors.length,0);ok('structure complete');
+ const a=await T.encryptSnapshot(sample,pass),b=await T.encryptSnapshot(sample,pass);
+ assert.deepEqual(await T.decryptSnapshot(a,pass),sample);ok('chiffrement/dechiffrement exact Unicode');
+ assert.notDeepEqual(a,b);ok('chiffrement randomise');
+ await assert.rejects(T.decryptSnapshot(a,'Mot-de-passe-Incorrect'));ok('mauvais mot de passe');
+ for(const i of [0,20,40,a.length-1]){const bad=a.slice();bad[i]^=1;await assert.rejects(T.decryptSnapshot(bad,pass));}ok('alterations entete sel IV ciphertext');
+ await assert.rejects(T.decryptSnapshot(a.slice(0,20),pass));ok('fichier tronque');
+ await assert.rejects(T.encryptSnapshot(sample,'court'));ok('mot de passe trop court');
+ const x=structuredClone(sample);x.tables.business_requests[0].company_id='c2';await assert.rejects(T.encryptSnapshot(x,pass));ok('reference entre entreprises refusee');
+ const y=structuredClone(sample);y.tables.business_contacts.push({...y.tables.business_contacts[0]});await assert.rejects(T.encryptSnapshot(y,pass));ok('doublon refuse');
+ const z=structuredClone(sample);delete z.tables.business_catalog;await assert.rejects(T.encryptSnapshot(z,pass));ok('table manquante refusee');
+ console.log(n+' controles reussis');
+})().catch(e=>{console.error(e);process.exitCode=1});
