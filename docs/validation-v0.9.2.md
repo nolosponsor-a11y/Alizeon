@@ -66,3 +66,10 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Après un enregistrement dont l'actualisation échoue, vérifier la fiche existante avant toute recréation.
 - [ ] En cas de réponse Stripe non confirmée, actualiser la facturation test avant de refaire une action ; vérifier le résultat côté Stripe test.
 - [ ] Vérifier que les listes et recherches Studio/Business restent complètes et que les droits sont inchangés.
+
+## I. Chargement par rubrique
+- [ ] Vérifier que les compteurs d'accueil et les totaux financiers correspondent aux rubriques détaillées.
+- [ ] Passer de l'accueil à chaque rubrique Business et Studio ; vérifier les données et formulaires, y compris les listes de références et les échéances d'abonnement.
+- [ ] Dans l'administration Business, rechercher une entreprise, ouvrir sa fiche, revenir à la liste et vérifier la conservation de la recherche. Tester « Voir plus » si plus de 40 entreprises fictives sont disponibles dans un environnement isolé.
+- [ ] Basculer entre deux entreprises fictives de formules différentes ; vérifier que les demandes et les références ne se mélangent pas.
+- [ ] Vérifier qu'une navigation interrompue par une erreur réseau ne conserve pas l'affichage d'une rubrique précédente et ne provoque aucune écriture.
