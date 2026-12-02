@@ -61,6 +61,13 @@ function runNew(sources){
  check('Sauvegarde : références valides',T.inspectSnapshot(sample).errors.length===0);
  tables.business_requests[0].contact_id='absent';check('Sauvegarde : référence orpheline détectée',T.inspectSnapshot(sample).errors.length>0);tables.business_requests[0].contact_id='a';
  rejected('Sauvegarde : format étranger refusé',()=>T.inspectSnapshot({...sample,format:'other'}));
+ const copy=()=>JSON.parse(JSON.stringify(sample));
+ const missing=copy();delete missing.tables.business_requests[0].company_id;check('Sauvegarde : entreprise obligatoire absente refusée',T.inspectSnapshot(missing).errors.length>0);
+ const nullCompany=copy();nullCompany.tables.business_contacts[0].company_id=null;check('Sauvegarde : entreprise obligatoire nulle refusée',T.inspectSnapshot(nullCompany).errors.length>0);
+ const numeric=copy();numeric.tables.business_requests[0].id=123;check('Sauvegarde : identifiant numérique refusé',T.inspectSnapshot(numeric).errors.length>0);
+ const empty=copy();empty.tables.companies[0].id=' ';check('Sauvegarde : identifiant vide refusé',T.inspectSnapshot(empty).errors.length>0);
+ const member=copy();member.tables.company_members=[{company_id:'c1',user_id:123}];check('Sauvegarde : identifiant membre invalide refusé',T.inspectSnapshot(member).errors.length>0);
+ const prospect=copy();prospect.tables.studio_prospects=[{id:'p1',company_id:null}];check('Sauvegarde : prospect sans entreprise accepté',T.inspectSnapshot(prospect).errors.length===0);
  return {checks,sample};
 }
 const root=path.resolve(__dirname,'..');const sources=Object.fromEntries(["business-model.js","demo-model.js","studio-live-model.js","demo-v8.js","workspace-tools.js"].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')]));
