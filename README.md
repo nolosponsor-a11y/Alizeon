@@ -94,3 +94,6 @@ Voir [les nouveautés et limites](docs/v0.9.1-release.md). Tests : `node tests/s
 Voir [les corrections et limites](docs/v0.9.2-release.md), [le rapport d’audit](docs/audit-v0.9.1-2026-12-02.md) et [la checklist finale](docs/validation-v0.9.2.md). Aucun lancement commercial ni paiement réel. Tests : `node tests/smoke.cjs`, `node tests/studio-worker.cjs`, `node tests/backup-crypto.cjs`, `node tests/pagination.cjs`, `node tests/studio-pwa-ui.cjs`.
 
 Les sections historiques ci-dessus décrivent les anciennes versions, pas les limites actuelles de Studio/Business. La V0.9.2 bénéficie également des tests d'intégration PostgreSQL, de restauration et de navigation Chromium dans GitHub Actions. Voir le [rapport actuel](docs/v0.9.2-release.md).
+
+## Préparer le déploiement public
+Le dépôt est public. Ne jamais y déposer d'export, secret ni donnée client. `node scripts/build-public.cjs` produit `dist/` sans les dossiers de travail. Voir [configuration à confirmer](docs/deploiement-public.md). Les documents commerciaux du dépôt sont des brouillons non contractuels et sans données privées.
