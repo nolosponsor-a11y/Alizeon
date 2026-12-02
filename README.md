@@ -89,3 +89,6 @@ Mode facultatif par entreprise, désactivé par défaut. Les événements signé
 
 ## V0.9.1 bêta privée
 Voir [les nouveautés et limites](docs/v0.9.1-release.md). Tests : `node tests/smoke.cjs`.
+
+## V0.9.2 — Bêta privée de fiabilisation
+Voir [les corrections et limites](docs/v0.9.2-release.md), [le rapport d’audit](docs/audit-v0.9.1-2026-12-02.md) et [la checklist finale](docs/validation-v0.9.2.md). Aucun lancement commercial ni paiement réel. Tests : `node tests/smoke.cjs`, `node tests/studio-worker.cjs`, `node tests/backup-crypto.cjs`, `node tests/pagination.cjs`, `node tests/studio-pwa-ui.cjs`.
