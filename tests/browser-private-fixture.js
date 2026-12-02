@@ -9,7 +9,7 @@
  company_members:[{company_id:c1,user_id:uid,role:'owner'},{company_id:c2,user_id:uid,role:'owner'}],
  studio_admins:admin?[{user_id:uid}]:[],
  studio_clients:[{company_id:c1,status:'Actif',contact:'Contact Alpha'},{company_id:c2,status:'Actif'}],
- studio_settings:[{id:1,name:'Studio fictif',client_goal:10,notes:'Note des paramètres'}],
+ studio_settings:[{id:1,row_version:0,name:'Studio fictif',client_goal:10,notes:'Note des paramètres'}],
  studio_prospects:[{id:'sp1',row_version:0,name:'Prospect fictif',status:'Contacté',sector:'Automobile',created_at:'2026-12-01',notes:'Note prospect privée'}],
  studio_sites:[row('ss1',c1,{name:'Site Alpha',status:'En création',due:'2026-12-05'})],
  studio_subscriptions:[row('sub1',c1,{status:'Actif',plan:'Premium',next_due:'2026-12-15'})],
@@ -37,7 +37,7 @@
     calls.push({table,columns,filters:structuredClone(filters),operation});
     let result=rows[table].filter(r=>filters.every(([k,op,v])=>op==='eq'?r[k]===v:r[k]>v)).slice();
     if(operation!=='read'){
-     if(!['business_tasks','studio_prospects','business_site_change_requests'].includes(table))throw Error('Unsupported fictional write '+table);
+     if(!['business_tasks','studio_prospects','business_site_change_requests','studio_settings'].includes(table))throw Error('Unsupported fictional write '+table);
      if(operation==='insert'){const item=row('fixture-'+rows[table].length,payload.company_id||null,payload);rows[table].push(item);result=[item];}
      else{for(const r of result){Object.assign(r,payload);if(Number.isInteger(r.row_version))r.row_version++;}}
      if(globalThis.__fixtureWriteFailure==='after-commit'){globalThis.__fixtureWriteFailure=null;return Promise.resolve({status:0,error:{message:'fictional network loss'},data:null}).then(resolve,reject);}

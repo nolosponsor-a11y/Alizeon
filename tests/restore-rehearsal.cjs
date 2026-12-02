@@ -21,11 +21,13 @@ if(mode==='prepare'){
  // Prevent replaying duplicate audit entries only in the disposable target.
  // Foreign keys, validation and business triggers remain enabled.
  for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' DISABLE TRIGGER '+trigger+';');
+ sql.push('ALTER TABLE public.studio_settings DISABLE TRIGGER alizeon_bump_row_version;');
  for(const table of order){
-  const suffix=table==='studio_settings'?' ON CONFLICT(id) DO UPDATE SET name=excluded.name,client_goal=excluded.client_goal,notes=excluded.notes':'';
+  const suffix=table==='studio_settings'?' ON CONFLICT(id) DO UPDATE SET name=excluded.name,client_goal=excluded.client_goal,notes=excluded.notes,row_version=excluded.row_version':'';
   sql.push("INSERT INTO public."+table+" SELECT x.* FROM alizeon_ci_payload p CROSS JOIN LATERAL jsonb_populate_recordset(NULL::public."+table+",p.doc->'"+table+"') x"+suffix+";");
  }
  for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' ENABLE TRIGGER '+trigger+';');
+ sql.push('ALTER TABLE public.studio_settings ENABLE TRIGGER alizeon_bump_row_version;');
  sql.push('COMMIT;');
  fs.writeFileSync(target,sql.join('\n')+'\n');
 }else if(mode==='compare'){

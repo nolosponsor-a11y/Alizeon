@@ -154,3 +154,21 @@ BEGIN
  RAISE NOTICE 'OK atomic version predicate prevents stale overwrite';
 END $versions$;
 ROLLBACK;
+
+BEGIN;
+DO $settings$
+DECLARE ver bigint; n integer;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT row_version INTO ver FROM public.studio_settings WHERE id=1;
+ UPDATE public.studio_settings SET name='Newer settings fixture' WHERE id=1 AND row_version=ver;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>1 THEN RAISE EXCEPTION 'Settings update failed'; END IF;
+ UPDATE public.studio_settings SET name='Stale settings fixture' WHERE id=1 AND row_version=ver;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>0 OR NOT EXISTS(SELECT 1 FROM public.studio_settings WHERE id=1 AND name='Newer settings fixture' AND row_version=ver+1) THEN RAISE EXCEPTION 'Stale settings accepted'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK Studio settings revision conflict';
+END $settings$;
+ROLLBACK;

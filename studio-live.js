@@ -147,7 +147,7 @@ async function save(k,id,raw){
  if(k==='finance'&&id&&rec(k,id)?.subscription_id)throw Error('Écriture liée non modifiable.');
  if(k==='prospects'&&id&&rec(k,id)?.status==='Converti')throw Error('Prospect déjà converti.');
  const table=sb.from(M.table[k]);
- if(id){if(k==='settings'){const r=await globalThis.AB.writeResult(()=>table.update(x).eq(M.primary(k),id).select(M.primary(k)).single());if(!r)throw Error('Fiche introuvable.');}else await globalThis.AB.updateVersioned(table.update(x).eq(M.primary(k),id),rec(k,id),M.primary(k));}
+ if(id){await globalThis.AB.updateVersioned(table.update(x).eq(M.primary(k),id),rec(k,id),M.primary(k));}
  else await globalThis.AB.writeResult(()=>table.insert(x).select(M.primary(k)).single());
 }
 async function logout(){lock('Vous êtes déconnecté.');try{const r=await sb.auth.signOut({scope:'local'});if(r.error)status('Session masquée ; déconnexion distante non confirmée. Réessayez en ligne.',true,'login-status');}catch{status('Session masquée ; déconnexion non confirmée.',true,'login-status');}}
