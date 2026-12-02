@@ -25,20 +25,21 @@
  business_ledger:[row('l1',c1,{kind:'receipt',amount_cents:2000,entry_date:'2026-12-01',request_id:'q1'})],
  business_public_sites:[{company_id:c1,row_version:0,published:false},{company_id:c2,row_version:0,published:false}],
  business_site_change_requests:[row('ch1',c1,{message:'Modification Alpha',response:'Réponse fictive',status:'resolved'}),row('ch2',c2,{message:'Modification Beta',status:'pending'})],
- business_site_revisions:[],alizeon_audit_log:[],business_site_settings:[]
+ business_site_revisions:[],alizeon_audit_log:[],business_site_settings:[],alizeon_notification_reads:[]
  };
  const calls=[];
- globalThis.__fixtureCalls=calls;globalThis.__fixtureRows=rows;globalThis.__fixtureWriteFailure=null;sessionStorage.clear();
+ globalThis.__fixtureCalls=calls;globalThis.__fixtureRows=rows;globalThis.__fixtureWriteFailure=null;globalThis.__fixtureUser=user;sessionStorage.clear();
  function query(table){
   if(!Object.hasOwn(rows,table))throw Error('Unknown fixture table '+table);
   let columns='*',filters=[],order=[],bounds=null,single=false,operation='read',payload=null;
-  const q={select(c){columns=c;return q},eq(k,v){filters.push([k,'eq',v]);return q},gt(k,v){filters.push([k,'gt',v]);return q},order(k,o={}){order.push([k,o.ascending!==false]);return q},range(a,b){bounds=[a,b];return q},limit(n){bounds=[0,n-1];return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){operation='insert';payload=v;return q},update(v){operation='update';payload=v;return q},then(resolve,reject){
+  const q={select(c){columns=c;return q},eq(k,v){filters.push([k,'eq',v]);return q},in(k,v){filters.push([k,'in',v]);return q},gt(k,v){filters.push([k,'gt',v]);return q},order(k,o={}){order.push([k,o.ascending!==false]);return q},range(a,b){bounds=[a,b];return q},limit(n){bounds=[0,n-1];return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){operation='insert';payload=v;return q},update(v){operation='update';payload=v;return q},upsert(v){operation='upsert';payload=v;return q},then(resolve,reject){
    try{
     calls.push({table,columns,filters:structuredClone(filters),operation});
-    let result=rows[table].filter(r=>filters.every(([k,op,v])=>op==='eq'?r[k]===v:r[k]>v)).slice();
+    let result=rows[table].filter(r=>filters.every(([k,op,v])=>op==='eq'?r[k]===v:op==='in'?v.includes(r[k]):r[k]>v)).slice();
     if(operation!=='read'){
-     if(!['business_tasks','studio_prospects','business_site_change_requests','studio_settings'].includes(table))throw Error('Unsupported fictional write '+table);
-     if(operation==='insert'){const item=row('fixture-'+rows[table].length,payload.company_id||null,payload);rows[table].push(item);result=[item];}
+     if(!['business_tasks','studio_prospects','business_site_change_requests','studio_settings','alizeon_notification_reads'].includes(table))throw Error('Unsupported fictional write '+table);
+     if(operation==='upsert'){for(const item of payload)if(!rows[table].some(r=>r.user_id===item.user_id&&r.event_key===item.event_key))rows[table].push({...item});result=[];}
+     else if(operation==='insert'){const item=row('fixture-'+rows[table].length,payload.company_id||null,payload);rows[table].push(item);result=[item];}
      else{for(const r of result){Object.assign(r,payload);if(Number.isInteger(r.row_version))r.row_version++;}}
      if(globalThis.__fixtureWriteFailure==='after-commit'){globalThis.__fixtureWriteFailure=null;return Promise.resolve({status:0,error:{message:'fictional network loss'},data:null}).then(resolve,reject);}
     }
@@ -49,6 +50,6 @@
    }catch(e){return Promise.reject(e).then(resolve,reject)}
   }};return q;
  }
- const auth={getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
+ const auth={getUser:async()=>({data:{user:globalThis.__fixtureUser}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
  globalThis.supabase={createClient:()=>({auth,from:query})};
 })();

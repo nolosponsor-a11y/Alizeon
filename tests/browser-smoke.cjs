@@ -87,6 +87,16 @@ async function main(){
    await tab('site');q=await queries();assert.ok(q.some(x=>x.table==='business_site_change_requests'));assert.ok(!q.some(x=>x.table==='business_requests'));assert.match(await text(),/Modification Alpha/);assert.doesNotMatch(await text(),/Modification Beta/);
    await evaluate('(()=>{const p=document.getElementById("company-picker");p.value="20000000-0000-4000-8000-000000000002";p.dispatchEvent(new Event("change",{bubbles:true}))})()');await until(ready,'switch company');assert.match(await text(),/Message Beta/);assert.doesNotMatch(await text(),/Alpha/);assert.equal(await evaluate('!!document.querySelector("#work-nav [data-tab=ledger]")'),false);
    noErrors(label+' private Business');console.log('OK '+label+' private Business module navigation and company switching (mock backend)');count++;
+   await navigate('notifications.html?space=business&company=20000000-0000-4000-8000-000000000001');await until(()=>visible('#notify-view'),'Business notifications');
+   assert.match(await evaluate('document.getElementById("notify-list").textContent'),/Demande Alpha/);assert.doesNotMatch(await evaluate('document.getElementById("notify-list").textContent'),/Message Beta/);
+   await click('#notify-list [data-read]');await until(()=>evaluate('!document.getElementById("notify-refresh").disabled'),'mark read');
+   assert.equal(await evaluate('window.__fixtureRows.alizeon_notification_reads.length'),1);
+   await click('#notify-refresh');await until(()=>evaluate('!document.getElementById("notify-refresh").disabled'),'reload reads');assert.ok(await evaluate('window.__fixtureRows.alizeon_notification_reads.length===1'));
+   await click('#notify-unread');assert.match(await evaluate('document.getElementById("notify-list").textContent'),/Lue/);
+   await click('#notify-all');await until(()=>evaluate('!document.getElementById("notify-refresh").disabled'),'mark all');assert.equal(await evaluate('document.querySelectorAll("#notify-list [data-read]").length'),0);
+   await evaluate('window.__fixtureAuth("SIGNED_OUT",null)');assert.equal(await visible('#notify-view'),false);assert.equal(await evaluate('document.getElementById("notify-list").textContent'),'');
+   noErrors(label+' notifications');console.log('OK '+label+' notification read state, isolation and sign-out (mock backend)');count++;
+
    await navigate('business.html');await until(()=>visible('#work-view'),label+' Business write fixture');await tab('tasks');
    await click('#work-content [data-action=add]');await evaluate('(()=>{const f=document.querySelector("#work-form");f.elements.label.value="Nouvelle tâche fictive";f.requestSubmit()})()');await until(ready,'task create');
    assert.match(await text(),/Nouvelle tâche fictive/);assert.equal(await evaluate('window.__fixtureRows.business_tasks.filter(r=>r.label==="Nouvelle tâche fictive").length'),1);
