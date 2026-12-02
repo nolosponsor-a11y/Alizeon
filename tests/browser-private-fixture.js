@@ -23,7 +23,7 @@
  business_requests:[row('q1',c1,{label:'Demande Alpha',kind:'booking',status:'pending',contact_id:'ct1',catalog_id:'a1',resource_id:'r1',amount_cents:2000,starts_at:'2026-12-03T08:00:00Z',ends_at:'2026-12-03T09:00:00Z',details:{notes:'Note privée Alpha'}}),row('q2',c2,{label:'Message Beta',kind:'other',status:'pending',details:{source:'public_site',message:'Message fictif'}})],
  business_tasks:[row('t1',c1,{label:'Tâche Alpha',status:'todo',due:'2026-12-05'})],
  business_ledger:[row('l1',c1,{kind:'receipt',amount_cents:2000,entry_date:'2026-12-01',request_id:'q1'})],
- business_public_sites:[{company_id:c1,published:false},{company_id:c2,published:false}],
+ business_public_sites:[{company_id:c1,row_version:0,published:false},{company_id:c2,row_version:0,published:false}],
  business_site_change_requests:[row('ch1',c1,{message:'Modification Alpha',response:'Réponse fictive',status:'resolved'}),row('ch2',c2,{message:'Modification Beta',status:'pending'})],
  business_site_revisions:[],alizeon_audit_log:[],business_site_settings:[]
  };

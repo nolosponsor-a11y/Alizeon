@@ -2,7 +2,7 @@
 // Deliberately limited to deterministic CI fixtures, not a production restore utility.
 const fs=require('node:fs'), assert=require('node:assert/strict');
 const order=['companies','studio_admins','company_members','studio_settings','studio_clients','studio_prospects','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_resources','business_requests','business_ledger','business_tasks','business_site_settings','business_public_sites','business_site_change_requests','business_site_revisions','alizeon_audit_log'];
-const versioned=["studio_clients","company_members","companies","studio_settings","business_catalog","business_contacts","business_requests","business_tasks","business_resources","business_ledger","studio_prospects","studio_sites","studio_subscriptions","studio_finance","studio_planning","studio_support","studio_documents"];
+const versioned=["business_site_change_requests","business_public_sites","business_site_settings","studio_clients","company_members","companies","studio_settings","business_catalog","business_contacts","business_requests","business_tasks","business_resources","business_ledger","studio_prospects","studio_sites","studio_subscriptions","studio_finance","studio_planning","studio_support","studio_documents"];
 const audits={companies:'audit_company_change',company_members:'audit_membership_change',studio_subscriptions:'audit_subscription_change',business_site_settings:'audit_site_draft_change',business_public_sites:'audit_publication_change',business_site_change_requests:'audit_site_request_change'};
 function read(file){
  const s=JSON.parse(fs.readFileSync(file,'utf8'));

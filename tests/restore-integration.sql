@@ -197,3 +197,37 @@ BEGIN
  RAISE NOTICE 'OK checked client edit and admin-only RPC';
 END $client_versions$;
 ROLLBACK;
+
+BEGIN;
+DO $site_versions$
+DECLARE cid uuid:='20000000-0000-4000-8000-000000000001'; cv bigint; dv bigint; pv bigint; rev uuid; l text; blocked boolean;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ FOREACH l IN ARRAY ARRAY['classic','editorial','showcase','compact'] LOOP
+  UPDATE public.business_site_settings SET configuration=configuration||jsonb_build_object('layout',l) WHERE company_id=cid;
+  SELECT row_version INTO cv FROM public.companies WHERE id=cid;
+  SELECT row_version INTO dv FROM public.business_site_settings WHERE company_id=cid;
+  SELECT row_version INTO pv FROM public.business_public_sites WHERE company_id=cid;
+  PERFORM public.studio_publish_managed_site_checked(cid,cv,dv,pv);
+  IF NOT EXISTS(SELECT 1 FROM public.business_public_sites WHERE company_id=cid AND layout=l AND published) THEN RAISE EXCEPTION 'Layout publication failed: %',l; END IF;
+  blocked:=false;
+  BEGIN PERFORM public.studio_publish_managed_site_checked(cid,cv,dv,pv); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Stale publication allowed'; END IF;
+ END LOOP;
+ SELECT id INTO rev FROM public.business_site_revisions WHERE company_id=cid AND snapshot->>'headline' IS NOT NULL LIMIT 1;
+ SELECT row_version INTO dv FROM public.business_site_settings WHERE company_id=cid;
+ PERFORM public.studio_restore_site_draft_checked(cid,rev,dv);
+ blocked:=false;
+ BEGIN PERFORM public.studio_restore_site_draft_checked(cid,rev,dv); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Stale draft restoration allowed'; END IF;
+ EXECUTE 'RESET ROLE';
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ blocked:=false;
+ BEGIN PERFORM public.studio_publish_managed_site_checked(cid,cv,dv,pv); EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Owner called publication RPC'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK four publication layouts, draft revision conflict and admin-only RPC';
+END $site_versions$;
+ROLLBACK;

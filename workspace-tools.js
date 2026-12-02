@@ -50,7 +50,7 @@ async function compressImage(file,max,dimension){
  throw Error('Image trop volumineuse après compression.');
 }
 const backupTables=['companies','company_members','studio_admins','studio_settings','studio_prospects','studio_clients','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_ledger','business_public_sites','business_requests','business_resources','business_site_change_requests','business_site_settings','business_site_revisions','business_tasks','alizeon_audit_log'];
-const versionedBackupTables=new Set(["studio_clients","company_members","companies","studio_settings","business_catalog","business_contacts","business_requests","business_tasks","business_resources","business_ledger","studio_prospects","studio_sites","studio_subscriptions","studio_finance","studio_planning","studio_support","studio_documents"]);
+const versionedBackupTables=new Set(["business_site_change_requests","business_public_sites","business_site_settings","studio_clients","company_members","companies","studio_settings","business_catalog","business_contacts","business_requests","business_tasks","business_resources","business_ledger","studio_prospects","studio_sites","studio_subscriptions","studio_finance","studio_planning","studio_support","studio_documents"]);
 function inspectSnapshot(s){
  if(!s||!['alizeon-data-export-v1','alizeon-data-export-v2'].includes(s.format)||!s.tables||typeof s.tables!=='object'||Array.isArray(s.tables)||!Number.isFinite(Date.parse(s.exported_at)))throw Error('Format d’export Alizéon invalide.');
  const t=s.tables, counts={},errors=[];
