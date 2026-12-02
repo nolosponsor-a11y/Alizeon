@@ -1,5 +1,5 @@
 'use strict';
-// Browser-only fixture. All reads and identities are fictitious; writes are forbidden.
+// Browser-only fixture. All reads, writes and identities are fictitious and in memory.
 (function(){
  const c1='20000000-0000-4000-8000-000000000001',c2='20000000-0000-4000-8000-000000000002',uid='10000000-0000-4000-8000-000000000001';
  const admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
@@ -28,18 +28,24 @@
  business_site_revisions:[],alizeon_audit_log:[],business_site_settings:[]
  };
  const calls=[];
- globalThis.__fixtureCalls=calls;sessionStorage.clear();
+ globalThis.__fixtureCalls=calls;globalThis.__fixtureRows=rows;globalThis.__fixtureWriteFailure=null;sessionStorage.clear();
  function query(table){
   if(!Object.hasOwn(rows,table))throw Error('Unknown fixture table '+table);
-  let columns='*',filters=[],order=[],bounds=null,single=false;
-  const q={select(c){columns=c;return q},eq(k,v){filters.push([k,'eq',v]);return q},gt(k,v){filters.push([k,'gt',v]);return q},order(k,o={}){order.push([k,o.ascending!==false]);return q},range(a,b){bounds=[a,b];return q},limit(n){bounds=[0,n-1];return q},maybeSingle(){single=true;return q},then(resolve,reject){
+  let columns='*',filters=[],order=[],bounds=null,single=false,operation='read',payload=null;
+  const q={select(c){columns=c;return q},eq(k,v){filters.push([k,'eq',v]);return q},gt(k,v){filters.push([k,'gt',v]);return q},order(k,o={}){order.push([k,o.ascending!==false]);return q},range(a,b){bounds=[a,b];return q},limit(n){bounds=[0,n-1];return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(v){operation='insert';payload=v;return q},update(v){operation='update';payload=v;return q},then(resolve,reject){
    try{
-    calls.push({table,columns,filters:structuredClone(filters)});
+    calls.push({table,columns,filters:structuredClone(filters),operation});
     let result=rows[table].filter(r=>filters.every(([k,op,v])=>op==='eq'?r[k]===v:r[k]>v)).slice();
+    if(operation!=='read'){
+     if(!['business_tasks','studio_prospects'].includes(table))throw Error('Unsupported fictional write '+table);
+     if(operation==='insert'){const item=row('fixture-'+rows[table].length,payload.company_id||null,payload);rows[table].push(item);result=[item];}
+     else{for(const r of result)Object.assign(r,payload);}
+     if(globalThis.__fixtureWriteFailure==='after-commit'){globalThis.__fixtureWriteFailure=null;return Promise.resolve({status:0,error:{message:'fictional network loss'},data:null}).then(resolve,reject);}
+    }
     result.sort((a,b)=>{for(const [k,asc] of order){const c=String(a[k]).localeCompare(String(b[k]));if(c)return asc?c:-c}return 0});
     if(bounds)result=result.slice(bounds[0],bounds[1]+1);
     result=result.map(r=>columns==='*'?{...r}:Object.fromEntries(columns.split(',').map(k=>[k,r[k]??null])));
-    return Promise.resolve({data:single?result[0]||null:result,error:null}).then(resolve,reject);
+    return Promise.resolve({data:single?result[0]||null:result,error:null,status:operation==='insert'?201:200}).then(resolve,reject);
    }catch(e){return Promise.reject(e).then(resolve,reject)}
   }};return q;
  }

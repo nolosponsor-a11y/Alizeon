@@ -49,6 +49,8 @@ jobs:
         run: node tests/business-loading.cjs
       - name: Chargement des rubriques Studio
         run: node tests/studio-loading.cjs
+      - name: Confirmation des ecritures
+        run: node tests/write-transport.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:
