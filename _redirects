@@ -1,0 +1,15 @@
+# Temporary publication-scope safeguard; not authentication.
+/docs /ressource-non-publiee 302
+/docs/* /ressource-non-publiee 302
+/tests /ressource-non-publiee 302
+/tests/* /ressource-non-publiee 302
+/supabase /ressource-non-publiee 302
+/supabase/* /ressource-non-publiee 302
+/scripts /ressource-non-publiee 302
+/scripts/* /ressource-non-publiee 302
+/.github /ressource-non-publiee 302
+/.github/* /ressource-non-publiee 302
+/dist /ressource-non-publiee 302
+/dist/* /ressource-non-publiee 302
+/README.md /ressource-non-publiee 302
+/.gitignore /ressource-non-publiee 302

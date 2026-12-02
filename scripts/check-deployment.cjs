@@ -28,6 +28,7 @@ async function get(p){
     add('Empreinte '+path,asset.ok&&hash===release.files[path],'HTTP '+asset.status);
    }
   }
+  const unavailable=await get('/ressource-non-publiee');add('Destination de secours 404',unavailable.status===404,'HTTP '+unavailable.status);
   const home=await get('/');const homeHash=hash(Buffer.from(await home.arrayBuffer()));
   for(const filename of ['app.js','business.js','studio-live.js','company-billing.js']){
    const file=await get('/'+filename);const body=Buffer.from(await file.arrayBuffer());
@@ -37,7 +38,7 @@ async function get(p){
    const page=await get(path);
    add('Cache et indexation '+path,page.ok&&/\bno-store\b/i.test(page.headers.get('cache-control')||'')&&/\bnoindex\b/i.test(page.headers.get('x-robots-tag')||''),'HTTP '+page.status+' ; cache='+String(page.headers.get('cache-control')||'absent')+' ; robots='+String(page.headers.get('x-robots-tag')||'absent'));
   }
-  for(const path of ['/docs/dossier-commercial-preparatoire.md','/tests/smoke.cjs','/supabase/migrations/20261130114506_alizeon_identity_tenant_foundation.sql']){
+  for(const path of ['/docs/dossier-commercial-preparatoire.md','/tests/smoke.cjs','/supabase/migrations/20261130114506_alizeon_identity_tenant_foundation.sql','/scripts/build-public.cjs','/README.md']){
    const page=await get(path),body=Buffer.from(await page.arrayBuffer()),digest=hash(body);
    const exact=digest===hash(fs.readFileSync(require('node:path').join(root,path.slice(1))));
    const htmlFallback=page.headers.get('content-type')?.includes('text/html')&&digest===homeHash;
