@@ -37,6 +37,8 @@ jobs:
         run: node tests/pagination.cjs
       - name: Tests de mise a jour Studio
         run: node tests/studio-pwa-ui.cjs
+      - name: Webhook Stripe test (transport simule)
+        run: node tests/stripe-webhook.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:
