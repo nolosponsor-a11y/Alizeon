@@ -231,3 +231,62 @@ BEGIN
  RAISE NOTICE 'OK four publication layouts, draft revision conflict and admin-only RPC';
 END $site_versions$;
 ROLLBACK;
+
+-- Public submission limits, isolated fixtures only.
+BEGIN;
+DO $inquiries$
+DECLARE cid uuid:='20000000-0000-4000-8000-000000000001'; i integer; blocked boolean; rid uuid;
+BEGIN
+ EXECUTE 'SET LOCAL ROLE service_role';
+ FOR i IN 1..3 LOOP
+  PERFORM public.business_receive_inquiry('ci-source-a','Visitor fixture','same@example.invalid','Fictional request','other');
+ END LOOP;
+ blocked:=false;
+ BEGIN PERFORM public.business_receive_inquiry('ci-source-a','Visitor fixture','SAME@example.invalid','Fictional request','other'); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Per-email limit not enforced'; END IF;
+ FOR i IN 4..20 LOOP
+  PERFORM public.business_receive_inquiry('ci-source-a','Visitor fixture','visitor'||i||'@example.invalid','Fictional request','other');
+ END LOOP;
+ blocked:=false;
+ BEGIN PERFORM public.business_receive_inquiry('ci-source-a','Visitor fixture','extra@example.invalid','Fictional request','other'); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Per-company limit not enforced'; END IF;
+ EXECUTE 'RESET ROLE';
+ IF (SELECT count(*) FROM public.business_requests WHERE company_id=cid AND details->>'source'='public_site')<>20 THEN RAISE EXCEPTION 'Incorrect inquiry count'; END IF;
+ UPDATE public.business_public_sites SET published=false WHERE company_id=cid;
+ EXECUTE 'SET LOCAL ROLE service_role';
+ blocked:=false;
+ BEGIN PERFORM public.business_receive_inquiry('ci-source-a','Visitor fixture','visitor@example.invalid','Fictional request','other'); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Unpublished form accepted'; END IF;
+ EXECUTE 'RESET ROLE';
+ EXECUTE 'SET LOCAL ROLE anon';
+ blocked:=false;
+ BEGIN PERFORM public.business_receive_inquiry('ci-source-a','Visitor fixture','visitor@example.invalid','Fictional request','other'); EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Direct anonymous submission allowed'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK public inquiry limits, unpublished site and service-only RPC';
+END $inquiries$;
+ROLLBACK;
+
+BEGIN;
+DO $leads$
+DECLARE i integer; key uuid; first_id uuid; second_id uuid; blocked boolean;
+BEGIN
+ EXECUTE 'SET LOCAL ROLE service_role';
+ key:=gen_random_uuid();
+ first_id:=public.alizeon_receive_test_lead(key,'Fictional lead','Automobile','lead@example.com','Pro','Fictional project');
+ second_id:=public.alizeon_receive_test_lead(key,'Fictional lead','Automobile','lead@example.com','Pro','Fictional project');
+ IF first_id IS DISTINCT FROM second_id OR first_id IS NULL THEN RAISE EXCEPTION 'Lead idempotency failed'; END IF;
+ FOR i IN 2..10 LOOP
+  PERFORM public.alizeon_receive_test_lead(gen_random_uuid(),'Fictional lead','Automobile','lead@example.com','Pro','Fictional project');
+ END LOOP;
+ blocked:=false;
+ BEGIN PERFORM public.alizeon_receive_test_lead(gen_random_uuid(),'Fictional lead','Automobile','lead@example.com','Pro','Fictional project'); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Lead rate limit not enforced'; END IF;
+ blocked:=false;
+ BEGIN PERFORM public.alizeon_receive_test_lead(gen_random_uuid(),'Fictional lead','Automobile','lead@example.invalid','Pro','Fictional project'); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Non-fixture email allowed'; END IF;
+ EXECUTE 'RESET ROLE';
+ IF (SELECT count(*) FROM public.alizeon_test_lead_receipts)<>10 THEN RAISE EXCEPTION 'Incorrect lead receipt count'; END IF;
+ RAISE NOTICE 'OK test lead idempotency, hourly limit and fictional email restriction';
+END $leads$;
+ROLLBACK;
