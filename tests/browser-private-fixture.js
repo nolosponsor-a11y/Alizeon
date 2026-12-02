@@ -1,0 +1,41 @@
+'use strict';
+// Browser-only fixture. All reads and identities are fictitious; writes are forbidden.
+(function(){
+ const c1='20000000-0000-4000-8000-000000000001',c2='20000000-0000-4000-8000-000000000002',uid='10000000-0000-4000-8000-000000000001';
+ const admin=location.pathname.endsWith('business-admin.html'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
+ const row=(id,company_id,x)=>({id,company_id,created_at:'2026-12-01T10:00:00Z',...x});
+ const rows={
+ companies:[{id:c1,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
+ company_members:[{company_id:c1,user_id:uid,role:'owner'},{company_id:c2,user_id:uid,role:'owner'}],
+ studio_admins:admin?[{user_id:uid}]:[],
+ studio_clients:[{company_id:c1,status:'Actif'},{company_id:c2,status:'Actif'}],
+ studio_subscriptions:[],
+ business_catalog:[row('a1',c1,{name:'Prestation Alpha',active:true,price_cents:2000}),row('a2',c2,{name:'Prestation Beta',active:true,price_cents:1000})],
+ business_contacts:[row('ct1',c1,{name:'Contact Alpha',email:'contact@example.invalid',details:{}})],
+ business_resources:[row('r1',c1,{name:'Ressource Alpha',kind:'equipment',status:'available',quantity:1,details:{}})],
+ business_requests:[row('q1',c1,{label:'Demande Alpha',kind:'booking',status:'pending',contact_id:'ct1',catalog_id:'a1',resource_id:'r1',amount_cents:2000,starts_at:'2026-12-03T08:00:00Z',ends_at:'2026-12-03T09:00:00Z',details:{notes:'Note privée Alpha'}}),row('q2',c2,{label:'Message Beta',kind:'other',status:'pending',details:{source:'public_site',message:'Message fictif'}})],
+ business_tasks:[row('t1',c1,{label:'Tâche Alpha',status:'todo',due:'2026-12-05'})],
+ business_ledger:[row('l1',c1,{kind:'receipt',amount_cents:2000,entry_date:'2026-12-01',request_id:'q1'})],
+ business_public_sites:[{company_id:c1,published:false},{company_id:c2,published:false}],
+ business_site_change_requests:[row('ch1',c1,{message:'Modification Alpha',response:'Réponse fictive',status:'resolved'}),row('ch2',c2,{message:'Modification Beta',status:'pending'})],
+ business_site_revisions:[],alizeon_audit_log:[],business_site_settings:[]
+ };
+ const calls=[];
+ globalThis.__fixtureCalls=calls;sessionStorage.clear();
+ function query(table){
+  if(!Object.hasOwn(rows,table))throw Error('Unknown fixture table '+table);
+  let columns='*',filters=[],order=[],bounds=null,single=false;
+  const q={select(c){columns=c;return q},eq(k,v){filters.push([k,'eq',v]);return q},gt(k,v){filters.push([k,'gt',v]);return q},order(k,o={}){order.push([k,o.ascending!==false]);return q},range(a,b){bounds=[a,b];return q},limit(n){bounds=[0,n-1];return q},maybeSingle(){single=true;return q},then(resolve,reject){
+   try{
+    calls.push({table,columns,filters:structuredClone(filters)});
+    let result=rows[table].filter(r=>filters.every(([k,op,v])=>op==='eq'?r[k]===v:r[k]>v)).slice();
+    result.sort((a,b)=>{for(const [k,asc] of order){const c=String(a[k]).localeCompare(String(b[k]));if(c)return asc?c:-c}return 0});
+    if(bounds)result=result.slice(bounds[0],bounds[1]+1);
+    result=result.map(r=>columns==='*'?{...r}:Object.fromEntries(columns.split(',').map(k=>[k,r[k]??null])));
+    return Promise.resolve({data:single?result[0]||null:result,error:null}).then(resolve,reject);
+   }catch(e){return Promise.reject(e).then(resolve,reject)}
+  }};return q;
+ }
+ const auth={getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
+ globalThis.supabase={createClient:()=>({auth,from:query})};
+})();

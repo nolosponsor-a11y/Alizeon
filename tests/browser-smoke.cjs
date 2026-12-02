@@ -71,6 +71,28 @@ async function main(){
     console.log('OK '+label+' '+demo+' client-to-workspace fictional request');count++;
    }
   }
+  const fixture=fs.readFileSync(path.join(__dirname,'browser-private-fixture.js'),'utf8');
+  await rpc('Page.addScriptToEvaluateOnNewDocument',{source:fixture});
+  for(const size of [{width:1440,height:900,deviceScaleFactor:1,mobile:false},{width:393,height:852,deviceScaleFactor:3,mobile:true}]){
+   const label=size.mobile?'mobile 393px':'desktop 1440px';await rpc('Emulation.setDeviceMetricsOverride',size);
+   await navigate('business.html');await until(()=>visible('#work-view'),label+' Business workspace');
+   const ready=()=>evaluate('!document.getElementById("work-refresh").disabled');
+   const text=()=>evaluate('document.getElementById("work-content").textContent');
+   const queries=()=>evaluate('window.__fixtureCalls.splice(0)');
+   let q=await queries();assert.ok(q.some(x=>x.table==='business_requests'&&x.columns==='id,label,status,created_at'));assert.ok(!q.some(x=>x.table==='business_tasks'||x.table==='business_site_change_requests'));assert.ok(!(await text()).includes('Note privée Alpha'));assert.match(await text(),/Demande Alpha/);
+   async function tab(k){if(size.mobile)await click('.menu-ws');await click('#work-nav [data-tab="'+k+'"]');await until(ready,'load '+k);}
+   await tab('tasks');q=await queries();assert.ok(q.some(x=>x.table==='business_tasks'&&x.columns==='*'));assert.ok(!q.some(x=>x.table==='business_requests'));assert.match(await text(),/Tâche Alpha/);
+   await tab('requests');q=await queries();assert.ok(q.some(x=>x.table==='business_contacts'&&x.columns==='id,name'));assert.match(await text(),/Contact Alpha/);assert.match(await text(),/Note privée Alpha/);
+   await click('#work-content [data-action="edit"]');assert.equal(await evaluate('document.getElementById("work-dialog").open'),true);assert.equal(await evaluate('document.querySelector("#work-form select[name=contact_id]").value'),'ct1');await click('#work-dialog [data-action="close"]');
+   await tab('site');q=await queries();assert.ok(q.some(x=>x.table==='business_site_change_requests'));assert.ok(!q.some(x=>x.table==='business_requests'));assert.match(await text(),/Modification Alpha/);assert.doesNotMatch(await text(),/Modification Beta/);
+   await evaluate('(()=>{const p=document.getElementById("company-picker");p.value="20000000-0000-4000-8000-000000000002";p.dispatchEvent(new Event("change",{bubbles:true}))})()');await until(ready,'switch company');assert.match(await text(),/Message Beta/);assert.doesNotMatch(await text(),/Alpha/);assert.equal(await evaluate('!!document.querySelector("#work-nav [data-tab=ledger]")'),false);
+   noErrors(label+' private Business');console.log('OK '+label+' private Business module navigation and company switching (mock backend)');count++;
+   await navigate('business-admin.html');await until(()=>visible('#work-view'),label+' admin workspace');
+   q=await queries();assert.ok(q.some(x=>x.table==='business_site_change_requests'&&x.columns==='id,company_id,status'));assert.ok(!q.some(x=>x.table==='business_site_settings'));assert.equal(await evaluate('document.querySelectorAll("#company-list .record").length'),2);
+   await evaluate('(()=>{const e=document.getElementById("company-search");e.value="Beta";e.dispatchEvent(new Event("input",{bubbles:true}))})()');assert.equal(await evaluate('document.querySelectorAll("#company-list .record").length'),1);await click('#company-list [data-action=manage]');await until(ready,'load admin detail');q=await queries();assert.ok(q.some(x=>x.table==='business_site_change_requests'&&x.columns.includes('message')&&x.filters.some(f=>f[0]==='company_id'&&f[2]==='20000000-0000-4000-8000-000000000002')));
+   await click('.company-tabs [data-section=site]');assert.match(await text(),/Modification Beta/);assert.doesNotMatch(await text(),/Modification Alpha/);await click('#work-content [data-action=back]');assert.equal(await evaluate('document.querySelectorAll("#company-list .record").length'),1);
+   noErrors(label+' private admin');console.log('OK '+label+' private administration search and selected company details (mock backend)');count++;
+  }
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}
 }
