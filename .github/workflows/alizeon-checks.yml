@@ -139,6 +139,7 @@ jobs:
           printf 'SDK_SRI=sha384-'
           openssl dgst -sha384 -binary cdn.js | openssl base64 -A
           printf '\n'
+          test "$(openssl dgst -sha384 -binary cdn.js | openssl base64 -A)" = 'A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ'
           printf '{"name":"alizeon-dependency-audit","version":"1.0.0","private":true,"dependencies":{"@supabase/supabase-js":"2.119.2"}}\n' > package.json
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm audit --omit=dev --audit-level=moderate --json
