@@ -1,6 +1,7 @@
 'use strict';
 // Read-only public deployment verification. No tokens, personal data or writes.
-const {createHash}=require('node:crypto');
+const {createHash}=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),hash=b=>createHash('sha256').update(b).digest('hex');
 const origin='https://alizeon.pages.dev';
 const expected=process.env.GITHUB_SHA||null;
 async function get(p){
@@ -27,12 +28,21 @@ async function get(p){
     add('Empreinte '+path,asset.ok&&hash===release.files[path],'HTTP '+asset.status);
    }
   }
+  const home=await get('/');const homeHash=hash(Buffer.from(await home.arrayBuffer()));
+  for(const filename of ['app.js','business.js','studio-live.js','company-billing.js']){
+   const file=await get('/'+filename);const body=Buffer.from(await file.arrayBuffer());
+   add('Code public identique '+filename,file.ok&&hash(body)===hash(fs.readFileSync(path.join(root,filename))),'HTTP '+file.status);
+  }
   for(const path of ['/studio-prive','/business','/entreprise','/backup']){
    const page=await get(path);
-   add('Cache et indexation '+path,page.ok&&/\bno-store\b/i.test(page.headers.get('cache-control')||'')&&/\bnoindex\b/i.test(page.headers.get('x-robots-tag')||''),'HTTP '+page.status);
+   add('Cache et indexation '+path,page.ok&&/\bno-store\b/i.test(page.headers.get('cache-control')||'')&&/\bnoindex\b/i.test(page.headers.get('x-robots-tag')||''),'HTTP '+page.status+' ; cache='+String(page.headers.get('cache-control')||'absent')+' ; robots='+String(page.headers.get('x-robots-tag')||'absent'));
   }
   for(const path of ['/docs/dossier-commercial-preparatoire.md','/tests/smoke.cjs','/supabase/migrations/20261130114506_alizeon_identity_tenant_foundation.sql']){
-   const page=await get(path);add('Fichier de travail absent '+path,[403,404,410].includes(page.status),'HTTP '+page.status);
+   const page=await get(path),body=Buffer.from(await page.arrayBuffer()),digest=hash(body);
+   const exact=digest===hash(fs.readFileSync(require('node:path').join(root,path.slice(1))));
+   const htmlFallback=page.headers.get('content-type')?.includes('text/html')&&digest===homeHash;
+   const detail='HTTP '+page.status+' ; '+(exact?'fichier source identique servi':htmlFallback?'page accueil de secours, contenu source non servi':'contenu différent, absence non prouvée');
+   add('Fichier de travail absent '+path,[403,404,410].includes(page.status)&&!exact,detail);
   }
  }catch(e){add('Accès réseau public',false,e.name+': '+String(e.message).slice(0,200));}
  for(const c of checks)console.log((c.ok?'OK ':'NON CONFIRME ')+c.check+' — '+c.detail);
