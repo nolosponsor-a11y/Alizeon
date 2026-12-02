@@ -1,0 +1,20 @@
+name: Alizeon - verification publique Cloudflare
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/check-deployment.cjs'
+      - '.github/workflows/check-public-deployment.yml'
+permissions:
+  contents: read
+jobs:
+  public-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Controle HTTP public sans authentification
+        run: node scripts/check-deployment.cjs

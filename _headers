@@ -3,45 +3,38 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
 /*.js
   Cache-Control: no-cache
 /*.css
   Cache-Control: no-cache
 /studio-prive.html
   Cache-Control: no-store
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 /business.html
   Cache-Control: no-store
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 /business-admin.html
   Cache-Control: no-store
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 /entreprise.html
-  Cache-Control: no-cache
-  X-Frame-Options: DENY
+  Cache-Control: no-store
   Referrer-Policy: no-referrer
 
 /studio-prive
   Cache-Control: no-store
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 
 /business
   Cache-Control: no-store
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 
 /business-admin
   Cache-Control: no-store
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 
 /entreprise
-  Cache-Control: no-cache
-  X-Frame-Options: DENY
+  Cache-Control: no-store
   Referrer-Policy: no-referrer
 
 /studio-stripe.html
@@ -72,8 +65,6 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
-/entreprise
-  X-Robots-Tag: noindex, nofollow
 /entreprise.html
   X-Robots-Tag: noindex, nofollow
 /studio.webmanifest
@@ -96,5 +87,5 @@
 /studio-sw.js
   Cache-Control: no-cache
   Service-Worker-Allowed: /
-/offline-studio.html
-  X-Robots-Tag: noindex, nofollow
+/release.json
+  Cache-Control: no-store
