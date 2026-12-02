@@ -41,6 +41,8 @@ jobs:
         run: node tests/stripe-webhook.cjs
       - name: Sessions des espaces prives
         run: node tests/workspace-session.cjs
+      - name: Transport facturation test
+        run: node tests/billing-transport.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:

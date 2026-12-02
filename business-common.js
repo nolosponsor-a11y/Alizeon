@@ -21,6 +21,17 @@ async function all(sb,table,col='id',company=null,columns='*'){
   rows.push(...a);if(a.length<300)return rows;
  }
 }
+async function postTestBilling(endpoint,token,body){
+ if(!['stripe-test-company','stripe-test-studio'].includes(endpoint)||!token)throw Error('Requête de facturation invalide.');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
+ try{
+  const r=await fetch(url+'/functions/v1/'+endpoint,{method:'POST',headers:{authorization:'Bearer '+token,apikey:key,'content-type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
+  let d;try{d=await r.json();}catch{throw Error('Réponse de facturation illisible.');}
+  if(!r.ok||d?.mode!=='test')throw Error(typeof d?.error==='string'&&d.error.length<=400?d.error:'Facturation test indisponible.');
+  return d;
+ }catch(e){if(controller.signal.aborted)throw Error('Délai de réponse dépassé.');throw e;}
+ finally{clearTimeout(timer);}
+}
 const btn=(label,action,id='',primary=false,disabled=false)=>'<button type="button" class="'+(primary?'primary':'mini')+'" data-action="'+esc(action)+'" data-id="'+esc(id)+'"'+(disabled?' disabled':'')+'>'+esc(label)+'</button>';
 const heading=(label,desc,action='')=>'<div class="heading"><div><h1>'+esc(label)+'</h1><p>'+esc(desc)+'</p></div>'+action+'</div>';
 const tag=t=>'<span class="tag">'+esc(t)+'</span>';
@@ -57,5 +68,5 @@ function createShell(sb,load,render,clear,activation=false){
  af.addEventListener('submit',async e=>{e.preventDefault();if(busy||!activation||af.hidden||!accountId)return;const token=epoch,p=$('activation-password').value,c=$('activation-confirm').value;if(p!==c||p.length<12){status('Les mots de passe doivent correspondre (12 caractères minimum).',true,'auth-status');return;}working(true);try{const u=await user(sb);if(token!==epoch)return;if(u.id!==accountId){lock('Session modifiée. Reconnectez-vous.',true);return;}result(await sb.auth.updateUser({password:p}));$('activation-password').value='';$('activation-confirm').value='';await sb.auth.signOut({scope:'local'});location.replace('business.html?password=updated');}catch(e){status(e.message||'Activation impossible. Contactez Alizéon.',true,'auth-status');working(false);}});
  return {init,run,logout,lock,busy:()=>busy,active:()=>active};
 }
-root.AB={url,key,esc,$,result,money,date,localTime,toLocal,today,client,anonymous,all,btn,heading,tag,kpi,empty,panel,card,info,field,form,roles,planRank,status,user,isAdmin,createShell};
+root.AB={url,key,esc,$,result,money,date,localTime,toLocal,today,client,anonymous,all,postTestBilling,btn,heading,tag,kpi,empty,panel,card,info,field,form,roles,planRank,status,user,isAdmin,createShell};
 })(globalThis);
