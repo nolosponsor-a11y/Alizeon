@@ -43,6 +43,8 @@ jobs:
         run: node tests/workspace-session.cjs
       - name: Transport facturation test
         run: node tests/billing-transport.cjs
+      - name: Chargement administration Business
+        run: node tests/admin-overview.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:

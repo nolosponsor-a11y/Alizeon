@@ -83,7 +83,7 @@ async function save(k,id,raw,u){const cid=current.id,old=id?rows(k).find(x=>x.id
 function act(e){const b=e.target.closest('button[data-action]');if(!b||shell.busy()||!current)return;const {action,id}=b.dataset;if(action==='more-rows'){visibleLimit+=40;render();return;}if(action==='go')go(id);if(action==='add')open(tab);if(action==='edit')open(tab,id);if(action==='close'){dialog.close();editing=null;}
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)go(b.dataset.tab);});
-picker.addEventListener('change',()=>{if(shell.busy()||!shell.active())return;const c=companies.find(c=>c.id===picker.value);if(!c)return;current=c;data={};tab=globalThis.AlizeonUX?.read('business-tab:'+accountId+':'+c.id)||'home';search='';content.replaceChildren();shell.run(async()=>{},'Entreprise chargée.');});
+picker.addEventListener('change',()=>{if(shell.busy()||!shell.active())return;const c=companies.find(c=>c.id===picker.value);if(!c)return;current=c;data={};tab=globalThis.AlizeonUX?.read('business-tab:'+accountId+':'+c.id)||'home';search='';content.replaceChildren();shell.run(async()=>{},'Entreprise chargée.',true,false,false);});
 content.addEventListener('click',act);dc.addEventListener('click',act);
 content.addEventListener('input',e=>{if(e.target.id==='work-search'&&!shell.busy()){search=e.target.value;visibleLimit=40;render();$('work-search')?.focus();}});
 dc.addEventListener('submit',e=>{e.preventDefault();if(!editing||e.target.id!=='work-form'||shell.busy()||!canWrite())return;const {k,id}=editing,raw=Object.fromEntries(new FormData(e.target));shell.run(u=>save(k,id,raw,u),'Fiche sauvegardée.',true,true);});

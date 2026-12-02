@@ -3,9 +3,46 @@
 const A=globalThis.AB,{$,esc,result,btn,heading,tag,kpi,empty,panel,card,info,field,form}=A;
 const nav=$('work-nav'),content=$('work-content'),dialog=$('work-dialog'),dc=$('work-dialog-content');
 const roles=Object.entries(A.roles),plans=Object.keys(A.planRank),sectors=['Automobile','Beauté','Artisanat','Restauration','Location automobile','Sport & coaching','Autre'];
-let sb,shell,companies=[],members=[],clients=[],subs=[],drafts=[],publicSites=[],changes=[],revisions=[],audit=[],selected=null,editing=null,accountId=null;
-function clear(){companies=[];members=[];clients=[];subs=[];drafts=[];publicSites=[];changes=[];revisions=[];audit=[];selected=null;editing=null;accountId=null;}
-async function load(u,valid){if(!await A.isAdmin(sb,u))throw Error('Administrateur Alizéon requis.');const [c,m,cl,s,ch]=await Promise.all([A.all(sb,'companies'),A.all(sb,'company_members','user_id'),A.all(sb,'studio_clients','company_id'),A.all(sb,'studio_subscriptions'),A.all(sb,'business_site_change_requests')]);if(!valid())return;companies=c;members=m;clients=cl;subs=s;changes=ch;if(!accountId)selected=new URLSearchParams(location.search).get('company')||globalThis.AlizeonUX?.read('admin-company:'+u.id)||null;accountId=u.id;if(!companies.some(x=>x.id===selected))selected=null;const cid=selected;const [rv,au,d,p]=cid?await Promise.all([sb.from('business_site_revisions').select('id,company_id,created_at').eq('company_id',cid).order('created_at',{ascending:false}).limit(30),sb.from('alizeon_audit_log').select('id,company_id,entity,operation,changed_fields,created_at,actor_id').eq('company_id',cid).order('created_at',{ascending:false}) .limit(30),sb.from('business_site_settings').select('*').eq('company_id',cid),sb.from('business_public_sites').select('company_id,published,updated_at').eq('company_id',cid)]).then(rs=>rs.map(result)):[[],[],[],[]];if(valid()&&selected===cid){revisions=rv;audit=au;drafts=d;publicSites=p;}}
+let sb,shell,companies=[],members=[],clients=[],subs=[],drafts=[],publicSites=[],changes=[],revisions=[],audit=[],selected=null,editing=null,accountId=null,changeDetails=[],companySearch='',companyLimit=40;
+function clear(){companies=[];members=[];clients=[];subs=[];drafts=[];publicSites=[];changes=[];revisions=[];audit=[];selected=null;editing=null;accountId=null;changeDetails=[];companySearch='';companyLimit=40;}
+async function overviewRows(A,sb){
+ return Promise.all([
+  A.all(sb,'companies'),
+  A.all(sb,'company_members','user_id',null,'company_id,user_id,role'),
+  A.all(sb,'studio_clients','company_id',null,'company_id,status'),
+  A.all(sb,'studio_subscriptions','id',null,'id,company_id,status,plan'),
+  A.all(sb,'business_site_change_requests','id',null,'id,company_id,status')
+ ]);
+}
+async function companyDetails(A,sb,cid){
+ if(!cid)return [[],[],[],[],[]];
+ return Promise.all([
+  sb.from('business_site_revisions').select('id,company_id,created_at').eq('company_id',cid).order('created_at',{ascending:false}).limit(30).then(A.result),
+  sb.from('alizeon_audit_log').select('id,company_id,entity,operation,created_at,actor_id').eq('company_id',cid).order('created_at',{ascending:false}).limit(30).then(A.result),
+  sb.from('business_site_settings').select('*').eq('company_id',cid).then(A.result),
+  sb.from('business_public_sites').select('company_id,published,updated_at').eq('company_id',cid).then(A.result),
+  A.all(sb,'business_site_change_requests','id',cid,'id,company_id,status,message,response,created_at')
+ ]);
+}
+function overviewList(companies,members,changes,search,limit){
+ const m=new Map(),p=new Map();
+ for(const x of members)m.set(x.company_id,(m.get(x.company_id)||0)+1);
+ for(const x of changes)if(x.status==='pending')p.set(x.company_id,(p.get(x.company_id)||0)+1);
+ const q=String(search||'').trim().toLocaleLowerCase('fr');
+ const rows=companies.map(c=>({company:c,members:m.get(c.id)||0,pending:p.get(c.id)||0})).filter(({company:c,members,pending})=>[c.name,c.sector,c.business_plan,({active:'Accès actif',suspended:'Accès suspendu',archived:'Archivé'}[c.status]||c.status),members+' membre(s)',pending+' demande(s) site'].join(' ').toLocaleLowerCase('fr').includes(q));
+ return {rows:rows.slice(0,limit),total:rows.length};
+}
+async function load(u,valid){
+ if(!await A.isAdmin(sb,u))throw Error('Administrateur Alizéon requis.');
+ if(!valid())return;
+ const [c,m,cl,s,ch]=await overviewRows(A,sb);
+ if(!valid())return;
+ const preferred=accountId?selected:new URLSearchParams(location.search).get('company')||globalThis.AlizeonUX?.read('admin-company:'+u.id)||null;
+ const cid=c.some(x=>x.id===preferred)?preferred:null;
+ const [rv,au,d,p,detail]=await companyDetails(A,sb,cid);
+ if(!valid())return;
+ companies=c;members=m;clients=cl;subs=s;changes=ch;selected=cid;accountId=u.id;revisions=rv;audit=au;drafts=d;publicSites=p;changeDetails=detail;
+}
 const activeSub=id=>subs.find(s=>s.company_id===id&&s.status==='Actif');
 const company=id=>companies.find(c=>c.id===id);
 const cname=id=>company(id)?.name||'Entreprise';
@@ -16,16 +53,21 @@ return panel('Site public · création Alizéon',info(p?.published?'Publié · '
 }
 function revisionPanel(c){return panel('Versions précédentes',info('Les 30 dernières publications précédentes sont conservées ici. Restaurer copie le texte, les images disponibles et la présentation dans le brouillon, sans changer le site actuellement publié ni les prestations.')+(revisions.filter(r=>r.company_id===c.id).map(r=>card(r.snapshot?.headline||'Version précédente',info(A.localTime(r.created_at)),btn('Restaurer en brouillon','restore-revision',r.id))).join('')||empty('Aucune version précédente.')));}
 function auditPanel(c){const names={companies:'Entreprise',company_members:'Membre',business_public_sites:'Site publié',business_site_settings:'Brouillon',studio_subscriptions:'Abonnement Studio',business_site_change_requests:'Demande de modification',alizeon_stripe_test_company_billing:'Facturation test'},actions={INSERT:'Création',UPDATE:'Modification',DELETE:'Retrait'};return panel('Historique des actions',info('Les 30 actions sensibles les plus récentes sont affichées. Le journal ne stocke pas le contenu des fiches.')+(audit.filter(x=>x.company_id===c.id).map(x=>card((actions[x.operation]||x.operation)+' · '+(names[x.entity]||x.entity),info(A.localTime(x.created_at)+' · '+(x.actor_id?'Compte identifié':'Système')))).join('')||empty('Aucune action enregistrée depuis cette mise à jour.')));}
-function changePanel(c){const list=changes.filter(x=>x.company_id===c.id).sort((a,b)=>b.created_at.localeCompare(a.created_at));return panel('Demandes de modification du site',list.length?list.map(x=>card(x.status==='pending'?'À traiter':'Traitée',info(x.message)+info(A.localTime(x.created_at))+(x.response?info('Réponse : '+x.response):''),x.status==='pending'?btn('Traiter','resolve-site-change',x.id,true):'')).join(''):empty('Aucune demande.'));}
+function changePanel(c){const list=changeDetails.filter(x=>x.company_id===c.id).sort((a,b)=>b.created_at.localeCompare(a.created_at));return panel('Demandes de modification du site',list.length?list.map(x=>card(x.status==='pending'?'À traiter':'Traitée',info(x.message)+info(A.localTime(x.created_at))+(x.response?info('Réponse : '+x.response):''),x.status==='pending'?btn('Traiter','resolve-site-change',x.id,true):'')).join(''):empty('Aucune demande.'));}
 function rememberSelection(){if(accountId)globalThis.AlizeonUX?.write('admin-company:'+accountId,selected||'');const url=new URL(location.href);if(selected)url.searchParams.set('company',selected);else url.searchParams.delete('company');history.replaceState(null,'',url.href);}
 const st=x=>({active:'Accès actif',suspended:'Accès suspendu',archived:'Archivé'}[x]||x);
 const allowedRoles=c=>c.business_plan==='Premium'?roles:roles.filter(x=>x[0]==='owner');
 const sections=[['summary','Résumé',['Accès et formule','Liens']],['site','Site public',['Site public · création Alizéon','Demandes de modification du site','Versions précédentes']],['business','Business',['Personnalisation métier','Membres et permissions','Inviter un nouveau compte','Rattacher un compte existant']],['billing','Facturation',['Abonnement Stripe · test']],['history','Historique',['Historique des actions']]];
 function organizeCompany(){const panels=Array.from(content.querySelectorAll(':scope > section.panel'));if(!panels.length||!selected)return;const bar=document.createElement('nav');bar.className='company-tabs';bar.setAttribute('aria-label','Gestion de cette entreprise');const key='admin-section:'+accountId+':'+selected;const requested=new URLSearchParams(location.search).get('section');const saved=requested||globalThis.AlizeonUX?.read(key);let current=sections.some(s=>s[0]===saved)?saved:'summary';function show(id){current=id;const u=new URL(location.href);u.searchParams.delete('section');history.replaceState(null,'',u.href);globalThis.AlizeonUX?.write(key,id);for(const b of bar.children){if(b.dataset.section===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}for(const p of panels){const title=p.querySelector('h2')?.textContent;const group=sections.find(s=>s[2].includes(title));p.hidden=!!group&&group[0]!==id;}}for(const [id,title] of sections){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=title;b.dataset.section=id;b.addEventListener('click',()=>{if(!shell.busy())show(id);});bar.append(b);}content.querySelector('.heading')?.after(bar);show(current);}
+function renderCompanyList(){
+ const el=$('company-list');if(!el)return;
+ const {rows,total}=overviewList(companies,members,changes,companySearch,companyLimit);
+ el.innerHTML='<div class="work-list">'+(rows.map(({company:c,members,pending})=>card(c.name,tag(st(c.status))+info(c.sector+' · '+c.business_plan+' · '+members+' membre(s) · '+pending+' demande(s) site'),btn('Gérer','manage',c.id,true))).join('')||empty(companySearch?'Aucune entreprise pour cette recherche.':'Aucune entreprise. Créez la première depuis cet écran ou convertissez un prospect dans Studio.'))+'</div>'+(total>rows.length?'<div class="work-actions">'+btn('Voir plus ('+(total-rows.length)+' restantes)','more-companies')+'</div>':'');
+}
 function render(){
  $('work-name').textContent='Gestion des espaces Business';$('work-note').textContent='Administration réelle. Les formules pilotent les modules ; la suspension bloque les données et le site public. Les comptes d’authentification restent distincts des membres.';
  nav.innerHTML='<button data-action="back" type="button" aria-current="'+(!selected?'page':'false')+'">Toutes les entreprises</button><button type="button" data-action="new">Créer une entreprise</button><a class="mini" href="studio-prive.html">Retour à Studio</a>';
- if(!selected){content.innerHTML=heading('Entreprises','Créez ou ouvrez les espaces professionnels de vos clients.',btn('Créer une entreprise','new','',true))+'<div class="kpis">'+kpi('Entreprises',companies.length)+kpi('Actives',companies.filter(c=>c.status==='active').length)+kpi('Collaborateurs',members.length)+kpi('Modifications à traiter',changes.filter(x=>x.status==='pending').length)+'</div><label class="company-search">Rechercher une entreprise<input id="company-search" type="search" placeholder="Nom, secteur, formule…"></label><div class="work-list">'+(companies.map(c=>card(c.name,tag(st(c.status))+info(c.sector+' · '+c.business_plan+' · '+members.filter(m=>m.company_id===c.id).length+' membre(s) · '+changes.filter(x=>x.company_id===c.id&&x.status==='pending').length+' demande(s) site'),btn('Gérer','manage',c.id,true))).join('')||empty('Aucune entreprise. Créez la première depuis cet écran ou convertissez un prospect dans Studio.'))+'</div>';return;}
+ if(!selected){content.innerHTML=heading('Entreprises','Créez ou ouvrez les espaces professionnels de vos clients.',btn('Créer une entreprise','new','',true))+'<div class="kpis">'+kpi('Entreprises',companies.length)+kpi('Actives',companies.filter(c=>c.status==='active').length)+kpi('Collaborateurs',members.length)+kpi('Modifications à traiter',changes.filter(x=>x.status==='pending').length)+'</div><label class="company-search">Rechercher une entreprise<input id="company-search" type="search" value="'+esc(companySearch)+'" placeholder="Nom, secteur, formule…"></label><div id="company-list"></div>';renderCompanyList();return;}
  const c=company(selected),client=clients.find(x=>x.company_id===selected),sub=activeSub(selected);
  const p=field('status','Accès Business',c.status,'select',{options:[['active','Actif'],['suspended','Suspendu'],['archived','Archivé']].filter(v=>v[0]!=='archived'||c.status==='archived')})+(sub?info('Formule liée à l’abonnement actif : '+sub.plan):c.stripe_test_managed&&c.stripe_test_status==='active'&&c.stripe_test_paid?info('Formule Stripe test : '+c.stripe_test_plan):field('business_plan','Formule d’accès',c.business_plan,'select',{options:plans}))+info('La formule est synchronisée quand un abonnement Studio devient actif ou change. La suspension d’accès est indépendante de la facturation.');
  const mem=members.filter(m=>m.company_id===selected);
@@ -35,10 +77,10 @@ function render(){
 }
 async function authorize(u){if(!await A.isAdmin(sb,u))throw Error('Droits administrateur retirés.');}
 function act(e){const b=e.target.closest('button[data-action]');if(!b||shell.busy())return;const {action,id}=b.dataset;
- if(action==='manage'){selected=id;revisions=[];rememberSelection();shell.run(async()=>{},'Fiche entreprise chargée.');window.scrollTo(0,0);}if(action==='back'){selected=null;revisions=[];rememberSelection();render();window.scrollTo(0,0);}if(action==='close'){dialog.close();editing=null;}
+ if(action==='more-companies'){companyLimit+=40;renderCompanyList();return;}if(action==='manage'){if(!company(id))return;selected=id;revisions=[];changeDetails=[];rememberSelection();shell.run(async()=>{},'Fiche entreprise chargée.',true,false,false);window.scrollTo(0,0);}if(action==='back'){selected=null;revisions=[];audit=[];drafts=[];publicSites=[];changeDetails=[];rememberSelection();render();window.scrollTo(0,0);}if(action==='close'){dialog.close();editing=null;}
  if(action==='toggle-test-billing'){const c=company(selected);if(!c||!window.confirm(c.stripe_test_managed?'Revenir aux droits manuels ?':'Activer la simulation Stripe pour cette entreprise ? Sans paiement de test actif, ses modules et son site public seront bloqués, sans suppression.'))return;shell.run(async u=>{await authorize(u);result(await sb.rpc('studio_set_test_billing_mode',{p_company:c.id,p_enabled:!c.stripe_test_managed}));},'Mode de facturation test modifié.');return;}
  if(action==='restore-revision'){const r=revisions.find(x=>x.id===id&&x.company_id===selected);if(!r||!window.confirm('Remplacer le brouillon par cette version ? Le site publié restera inchangé.'))return;const cid=selected;shell.run(async u=>{await authorize(u);result(await sb.rpc('studio_restore_site_draft',{p_company:cid,p_revision:id}));},'Version copiée dans le brouillon.');return;}
- if(action==='resolve-site-change'){const x=changes.find(r=>r.id===id&&r.company_id===selected&&r.status==='pending');if(!x)return;editing={kind:'site-change',id};dc.innerHTML='<div class="dialog-top"><h2>Traiter la demande</h2>'+btn('Fermer','close')+'</div>'+info(x.message)+form(field('response','Réponse à l’entreprise','','textarea',{wide:true,required:false}),'resolve-site-form','Marquer traitée');dialog.showModal();return;}
+ if(action==='resolve-site-change'){const x=changeDetails.find(r=>r.id===id&&r.company_id===selected&&r.status==='pending');if(!x)return;editing={kind:'site-change',id};dc.innerHTML='<div class="dialog-top"><h2>Traiter la demande</h2>'+btn('Fermer','close')+'</div>'+info(x.message)+form(field('response','Réponse à l’entreprise','','textarea',{wide:true,required:false}),'resolve-site-form','Marquer traitée');dialog.showModal();return;}
  if(['publish-site','unpublish-site'].includes(action)){const c=company(selected),d=drafts.find(x=>x.company_id===selected);if(!c||!window.confirm(action==='publish-site'?'Publier le brouillon de ce client ?':'Masquer le site public ?'))return;
  shell.run(async u=>{await authorize(u);if(action==='unpublish-site'){result(await sb.from('business_public_sites').update({published:false}).eq('company_id',c.id).select('company_id').single());return;}if(!d||c.status!=='active')throw Error('Enregistrez un brouillon et activez l’entreprise.');result(await sb.rpc('studio_publish_managed_site',{p_company:c.id}));},action==='publish-site'?'Site publié.':'Site dépublié.');return;}
  if(action==='new'){editing='new';dc.innerHTML='<div class="dialog-top"><h2>Nouvelle entreprise</h2>'+btn('Fermer','close')+'</div>'+form(field('name','Nom de l’entreprise')+field('sector','Métier',sectors[0],'select',{options:sectors})+field('contact','Contact','','text',{required:false})+field('email','E-mail','','email',{required:false})+field('status','État commercial','En préparation','select',{options:['En préparation','Actif']})+field('notes','Notes','','textarea',{wide:true,required:false}),'new-form','Créer');dialog.showModal();}
@@ -58,6 +100,6 @@ content.addEventListener('submit',e=>{e.preventDefault();if(shell.busy()||!selec
  if(id==='invite-form'){if(!allowedRoles(c).some(r=>r[0]===x.role)||!window.confirm('Envoyer une véritable invitation à '+x.email+' pour '+c.name+' ?'))return;
  shell.run(async u=>{await authorize(u);const r=await sb.functions.invoke('business-invite',{body:{company_id:c.id,email:x.email.trim(),role:x.role}});if(r.error){let msg='Invitation non confirmée. Vérifiez la configuration Auth et SMTP.';try{const b=await r.error.context.json();if(b.error)msg=b.error+(b.user_id?' UID : '+b.user_id:'');}catch{}throw Error(msg);}if(!r.data?.ok)throw Error('Invitation non confirmée.');},'Invitation envoyée et compte rattaché.');}
 });
-content.addEventListener('input',e=>{if(e.target.id!=='company-search')return;const q=e.target.value.toLocaleLowerCase('fr');for(const r of content.querySelectorAll('.work-list .record'))r.hidden=!r.textContent.toLocaleLowerCase('fr').includes(q);});
+content.addEventListener('input',e=>{if(e.target.id!=='company-search')return;companySearch=e.target.value;companyLimit=40;renderCompanyList();});
 try{sb=A.client('alizeon-studio-live-auth-v1');shell=A.createShell(sb,load,render,clear);shell.init();}catch(e){A.status(e.message,true,'auth-status');$('auth-form').querySelector('button').disabled=true;}
 })();
