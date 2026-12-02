@@ -7,9 +7,9 @@ async function runPagination(source,A,log){
  const make=(rows,errorAt=-1,invalidAt=-1)=>{
   const calls=[];
   const sb={from(table){
-   const filters=[],orders=[];
-   return {select(){return this},eq(k,v){filters.push([k,v]);return this},order(k){orders.push(k);return this},async range(start,end){
-    calls.push({table,start,end,filters:[...filters],orders:[...orders]});
+   const filters=[],orders=[];let columns='*';
+   return {select(c){columns=c;return this},eq(k,v){filters.push([k,v]);return this},order(k){orders.push(k);return this},async range(start,end){
+    calls.push({table,start,end,columns,filters:[...filters],orders:[...orders]});
     if(start===errorAt)return {error:new Error('Réseau indisponible')};
     if(start===invalidAt)return {data:null};
     const sorted=rows.filter(row=>filters.every(([k,v])=>row[k]===v)).slice().sort((a,b)=>{
@@ -31,6 +31,7 @@ async function runPagination(source,A,log){
  mock=make(members);out=await all(mock.sb,'company_members','user_id');A.deepEqual(mock.calls[0].orders,['user_id','company_id']);A.equal(out[300].company_id,'0300');A.equal(out.length,601);ok('Pagination : ordre composite des collaborateurs');
  mock=make(list,300);await A.rejects(all(mock.sb,'business_contacts'),/Réseau indisponible/);ok('Pagination : échec réseau non masqué');
  mock=make(list,-1,300);await A.rejects(all(mock.sb,'business_contacts'),/Réponse de la base invalide/);ok('Pagination : réponse invalide non masquée');
+ mock=make(list);await all(mock.sb,'business_contacts','id','a','id,company_id');A.ok(mock.calls.every(x=>x.columns==='id,company_id'));ok('Pagination : projection des colonnes conservée');
  return n;
 }
 if(require.main===module)runPagination(fs.readFileSync(path.resolve(__dirname,'..','business-common.js'),'utf8'),assert,console.log).then(n=>console.log(n+' tests pagination réussis')).catch(e=>{console.error(e);process.exitCode=1});
