@@ -1,0 +1,32 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+async function runPwa(source,A,log){
+ const handlers={}, elements=Object.fromEntries(['pwa-check','pwa-apply','pwa-status'].map(k=>[k,{}]));
+ let reloads=0,updates=0,posts=0,confirmYes=true,failPost=false,failUpdate=false,timerId=0;
+ const timers=new Map(),eventTarget=()=>({handlers:{},addEventListener(k,f){(this.handlers[k]??=[]).push(f)},fire(k){for(const f of this.handlers[k]||[])f()}});
+ const reg={...eventTarget(),waiting:null,installing:null,async update(){updates++;if(failUpdate)throw Error('offline')}};
+ const sw={...eventTarget(),async register(){return reg}};
+ const nav={onLine:true,serviceWorker:sw};
+ const doc={getElementById:k=>elements[k],addEventListener:(k,f)=>handlers[k]=f};
+ const timer=f=>{const id=++timerId;timers.set(id,f);return id};
+ const clear=id=>timers.delete(id);
+ const root={};
+ new Function('globalThis','document','navigator','location','confirm','setTimeout','clearTimeout',source)(root,doc,nav,{reload(){reloads++}},()=>confirmYes,timer,clear);
+ const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+ const click=async id=>{handlers.click({target:{closest:q=>q==='#'+id}});await flush()};
+ const worker=()=>({...eventTarget(),state:'installing',postMessage(m){if(failPost)throw Error('post');A.equal(m.type,'ALIZEON_SKIP_WAITING');posts++}});
+ let n=0;const ok=s=>{n++;log('OK '+s)};
+ await flush();A.equal(elements['pwa-check'].disabled,false);sw.fire('controllerchange');A.equal(reloads,0);ok('PWA : premier contrôle sans rechargement');
+ nav.onLine=false;await click('pwa-check');A.equal(updates,0);A.ok(elements['pwa-status'].textContent.includes('Internet'));nav.onLine=true;ok('PWA : recherche hors ligne bloquée');
+ await click('pwa-check');A.equal(updates,1);A.ok(elements['pwa-status'].textContent.includes('Aucune'));ok('PWA : aucune mise à jour');
+ failUpdate=true;await click('pwa-check');A.ok(elements['pwa-status'].textContent.includes('impossible'));A.equal(elements['pwa-check'].disabled,false);failUpdate=false;ok('PWA : erreur de recherche récupérable');
+ const w=worker();reg.installing=w;reg.fire('updatefound');A.equal(elements['pwa-check'].disabled,true);reg.installing=null;reg.waiting=w;w.state='installed';w.fire('statechange');A.equal(elements['pwa-apply'].hidden,false);ok('PWA : nouvelle version installée');
+ confirmYes=false;await click('pwa-apply');A.equal(posts,0);A.equal(reloads,0);confirmYes=true;ok('PWA : annulation respecte le choix');
+ failPost=true;await click('pwa-apply');A.equal(elements['pwa-apply'].disabled,false);A.ok(elements['pwa-status'].textContent.includes('impossible'));failPost=false;ok('PWA : échec du message récupérable');
+ await click('pwa-apply');A.equal(posts,1);A.equal(timers.size,1);for(const [id,f] of [...timers]){timers.delete(id);f()}A.equal(elements['pwa-apply'].disabled,false);A.equal(reloads,0);ok('PWA : expiration sans rechargement automatique');
+ await click('pwa-apply');A.equal(posts,2);reg.waiting=null;sw.fire('controllerchange');A.equal(reloads,1);A.equal(timers.size,0);sw.fire('controllerchange');A.equal(reloads,1);ok('PWA : rechargement unique après accord');
+ const bad=worker();reg.installing=bad;reg.fire('updatefound');reg.installing=null;bad.state='redundant';bad.fire('statechange');A.ok(elements['pwa-status'].textContent.includes('non confirmée'));A.equal(elements['pwa-check'].disabled,false);ok('PWA : installation échouée signalée');
+ return n;
+}
+if(require.main===module)runPwa(fs.readFileSync(path.resolve(__dirname,'..','studio-pwa.js'),'utf8'),assert,console.log).then(n=>console.log(n+' tests PWA UI réussis')).catch(e=>{console.error(e);process.exitCode=1});
+module.exports={runPwa};
