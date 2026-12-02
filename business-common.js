@@ -11,7 +11,16 @@ const toLocal=t=>t?new Date(new Date(t).getTime()+4*3600000).toISOString().slice
 const today=()=>new Date(Date.now()+4*3600000).toISOString().slice(0,10);
 function client(storageKey,activation=false){if(!root.supabase?.createClient)throw Error('Bibliothèque de connexion indisponible. Actualisez en ligne.');return root.supabase.createClient(url,key,{auth:{storage:sessionStorage,storageKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:activation}});}
 function anonymous(){if(!root.supabase?.createClient)throw Error('Site indisponible.');return root.supabase.createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
-async function all(sb,table,col='id',company=null,columns='*'){const rows=[];for(let start=0;;start+=300){let q=sb.from(table).select(columns);if(company)q=q.eq('company_id',company);q=q.order(col);if(table==='company_members')q=q.order('company_id');const a=result(await q.range(start,start+299));if(!Array.isArray(a))throw Error('Réponse de la base invalide.');rows.push(...a);if(a.length<300)return rows;}}
+async function all(sb,table,col='id',company=null,columns='*'){
+ const rows=[],cursor=table!=='company_members'&&(col==='id'||table==='studio_clients'&&col==='company_id')&&(columns==='*'||columns.split(',').map(x=>x.trim()).includes(col));let last;
+ for(let start=0;;start+=300){
+  let q=sb.from(table).select(columns);if(company)q=q.eq('company_id',company);q=q.order(col);if(table==='company_members')q=q.order('company_id');
+  if(cursor&&last!==undefined)q=q.gt(col,last);
+  const a=result(await q.range(cursor?0:start,cursor?299:start+299));if(!Array.isArray(a))throw Error('Réponse de la base invalide.');
+  if(cursor&&a.length){const next=a[a.length-1][col];if(next==null||next===last)throw Error('Pagination incohérente.');last=next;}
+  rows.push(...a);if(a.length<300)return rows;
+ }
+}
 const btn=(label,action,id='',primary=false,disabled=false)=>'<button type="button" class="'+(primary?'primary':'mini')+'" data-action="'+esc(action)+'" data-id="'+esc(id)+'"'+(disabled?' disabled':'')+'>'+esc(label)+'</button>';
 const heading=(label,desc,action='')=>'<div class="heading"><div><h1>'+esc(label)+'</h1><p>'+esc(desc)+'</p></div>'+action+'</div>';
 const tag=t=>'<span class="tag">'+esc(t)+'</span>';
