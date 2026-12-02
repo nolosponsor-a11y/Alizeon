@@ -78,7 +78,7 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 54. **V — Correction des anomalies reproduites** : Anomalies CI traitées, suite finale verte ; inconnues possibles.
 - 55. **V — Relancer les tests GitHub** : Trois jobs réussis sur la révision de référence.
 - 56. **V — Cohérence GitHub et Supabase** : 30 migrations correspondantes, six Edge Functions identiques.
-- 57. **E — Déploiement Cloudflare** : contrôle HTTP réel atteint depuis GitHub Actions ; quatre scripts et quatre politiques cache/indexation conformes, mais manifeste absent et trois fichiers de travail servis. Dossier dist prêt ; configuration Cloudflare indispensable. Voir deploiement-public.md.
+- 57. **E — Déploiement Cloudflare** : mesure transitoire effective, cinq fichiers de travail testés renvoient 404, quatre scripts et quatre politiques cache/indexation conformes. Manifeste absent ; sortie dist à appliquer dans Cloudflare. Voir deploiement-public.md.
 - 58. **D — Préparation version candidate V1.0** : Révision technique identifiée, V0.9.2 reste affichée jusqu'à validation.
 - 59. **D — Checklist finale** : Document regroupant les vérifications réelles.
 

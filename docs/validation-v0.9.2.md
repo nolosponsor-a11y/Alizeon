@@ -105,3 +105,5 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 ## O. Blocage de publication confirmé
 - [ ] Appliquer les réglages de build Cloudflare décrits dans [la procédure de déploiement](deploiement-public.md), après vérification de l'existant et d'un aperçu.
 - [ ] Relancer le workflow public sur le commit publié : manifeste, quatre empreintes, cache/noindex et absence des trois fichiers de travail. Le contrôle précédent a confirmé que ces fichiers étaient encore servis.
+
+- [ ] Après application de dist, confirmer le manifeste et les empreintes. Les redirections transitoires ont déjà produit cinq réponses 404, mais ne constituent pas une preuve d'exclusion physique des fichiers.
