@@ -25,3 +25,10 @@ Périmètre : V0.9.1 bêta privée et correctifs préparatoires. Aucun lancement
 5. Restauration complète en environnement isolé, sans écrasement de la base actuelle. Les sauvegardes applicatives excluent Auth/Stripe/secrets ; aucun test de restauration totale encore exécuté.
 6. Charge : pagination d'affichage déjà présente ; lectures par lots mais chargement global des listes, limites et tests de charge à finaliser.
 7. Avant activation live : statut entreprise, TVA, documents commerciaux légaux, confidentialité, domaine, configuration live distincte et Stripe Connect selon modèle. Pas d'activation live sans validation explicite.
+
+## Complément — reprise de l'audit
+- Validation des sauvegardes alignée sur les colonnes obligatoires du schéma : les identifiants absents, vides ou de type incorrect sont signalés ; les lignes métier doivent avoir une entreprise. Les prospects et autres tables dont la société est facultative restent compatibles. Aucun changement de format ni de données stockées.
+- 56 contrôles synchrones de logique exécutés à partir des fichiers GitHub, dont 6 nouveaux cas de sauvegarde. Aucun échec. Les tests WebCrypto antérieurs sont distincts ; leur exécution distante sur la nouvelle révision reste à confirmer.
+- Six tests de pagination avec client simulé : 601 lignes, filtre entreprise, multiple exact, liste vide, tri composite des membres, erreur réseau et réponse invalide (le filtre et le multiple exact sont testés ensemble). Réussis. Message explicite en cas de réponse non tabulaire. Le workflow inclut maintenant `tests/pagination.cjs`. Aucun test de charge réel ni pagination UI côté serveur ajoutée.
+- Correctifs sur main : `2170513f`, `9e89fc4b`, `62cc0b06`, `de0c780d`, `e948d894`. Aucun changement Stripe ou Supabase durant cette reprise.
+- Vérification de l'exécution distante GitHub Actions et déploiement Cloudflare encore non confirmée. L'environnement local ne peut pas cloner GitHub (résolution DNS indisponible). Les tests synchrones et simulés ont été exécutés à partir des fichiers récupérés via le connecteur.
