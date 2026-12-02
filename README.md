@@ -1,6 +1,6 @@
-# Alizéon V0.6.0 — prototype statique
+# Alizéon V0.9.2 — bêta privée
 
-## Tester sur PC (Windows)
+## Tester le prototype public sur PC (Windows)
 1. Extraire le ZIP.
 2. Ouvrir `index.html` dans Edge ou Chrome. Aucun npm ni installation nécessaire. Le formulaire ne transmet rien. La copie du récapitulatif dépend des autorisations du navigateur (sélection manuelle prévue en secours).
 
@@ -92,3 +92,5 @@ Voir [les nouveautés et limites](docs/v0.9.1-release.md). Tests : `node tests/s
 
 ## V0.9.2 — Bêta privée de fiabilisation
 Voir [les corrections et limites](docs/v0.9.2-release.md), [le rapport d’audit](docs/audit-v0.9.1-2026-12-02.md) et [la checklist finale](docs/validation-v0.9.2.md). Aucun lancement commercial ni paiement réel. Tests : `node tests/smoke.cjs`, `node tests/studio-worker.cjs`, `node tests/backup-crypto.cjs`, `node tests/pagination.cjs`, `node tests/studio-pwa-ui.cjs`.
+
+Les sections historiques ci-dessus décrivent les anciennes versions, pas les limites actuelles de Studio/Business. La V0.9.2 bénéficie également des tests d'intégration PostgreSQL, de restauration et de navigation Chromium dans GitHub Actions. Voir le [rapport actuel](docs/v0.9.2-release.md).

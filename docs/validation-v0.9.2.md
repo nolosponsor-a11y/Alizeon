@@ -1,6 +1,9 @@
 # Checklist finale de validation Alizéon V0.9.2
 Ne pas utiliser de données clients réelles, de carte réelle ni activer Stripe live. Les tests manuels sont différés jusqu'à la fin du développement, conformément à la décision du propriétaire. Noter OK / Échec / Non testé, date, appareil et capture si nécessaire. Une case vide ne vaut pas validation.
 
+## Contrôles automatisés déjà réalisés
+Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/46821903122). Six démos et accueil en Chromium PC/mobile émulé, restauration applicative des 23 tables sur PostgreSQL jetable, scénarios métier et charge fictive de 12 000 demandes. Les cases ci-dessous concernent la validation finale sur l'environnement réellement déployé ; ne pas assimiler ces tests à des vérifications Auth ou Stripe de bout en bout.
+
 ## A. Déploiement et tests automatiques
 - [ ] Vérifier que Cloudflare Pages a déployé le dernier commit main ; ouvrir le site officiel, Studio et Business, vérifier V0.9.2.
 - [ ] GitHub Actions : ouvrir le dernier workflow Alizeon - tests de regression ; vérifier tous les jobs.
@@ -41,7 +44,7 @@ Ne pas utiliser de données clients réelles, de carte réelle ni activer Stripe
 - [ ] Vérifier téléchargement, ouverture locale, rapport des 23 tables et cohérence des références.
 - [ ] Tester un mot de passe incorrect et un fichier de test altéré ; vérifier refus.
 - [ ] Tester export JSON uniquement sur données fictives ; stocker les exports privés de façon sécurisée.
-- [ ] Restaurer dans un environnement isolé préparé à cet effet, jamais par écrasement de la base utilisée.
+- [ ] Compléter la restauration Supabase réelle (Auth et configuration inclus) dans un environnement isolé autorisé ; la restauration applicative PostgreSQL fictive est déjà testée. Jamais d'écrasement de la base utilisée.
 - [ ] Documenter les éléments exclus de la sauvegarde applicative (Auth, Stripe, secrets, tables techniques) et leur stratégie de récupération.
 
 ## F. Interface PC / iPhone
@@ -52,7 +55,7 @@ Ne pas utiliser de données clients réelles, de carte réelle ni activer Stripe
 - [ ] Vérifier conservation des données Supabase après actualisation et mise à jour.
 
 ## G. Validation avant V1.0
-- [ ] Finaliser la protection Auth, les limites de données et les tests de charge.
+- [ ] Finaliser la protection Auth, les limites de données et les tests de charge concurrente si nécessaires avant lancement.
 - [ ] Définir les procédures de support, incident et restauration.
 - [ ] Vérifier entreprise, facturation, fiscalité/TVA, mentions légales, CGV, confidentialité, domaine et configuration Stripe live séparée.
 - [ ] Autoriser explicitement le lancement commercial après correction des échecs et nouvelle validation.

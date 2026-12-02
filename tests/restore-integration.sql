@@ -106,7 +106,7 @@ INSERT INTO public.business_requests(company_id,kind,label)
 SELECT c.id,'other','CI request '||g FROM public.companies c CROSS JOIN generate_series(1,6000) g WHERE c.slug IN ('ci-source-a','ci-source-b');
 ANALYZE public.business_requests;
 DO $load$
-DECLARE c1 uuid:='20000000-0000-4000-8000-000000000001'; c2 uuid:='20000000-0000-4000-8000-000000000002'; ids uuid[]:='{}'; batch uuid[]; off integer:=0; n integer;
+DECLARE c1 uuid:='20000000-0000-4000-8000-000000000001'; c2 uuid:='20000000-0000-4000-8000-000000000002'; ids uuid[]:='{}'; cursor_ids uuid[]:='{}'; batch uuid[]; last_id uuid; off integer:=0; n integer;
 BEGIN
  PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
  EXECUTE 'SET LOCAL ROLE authenticated';
@@ -114,11 +114,18 @@ BEGIN
  IF n<>6001 THEN RAISE EXCEPTION 'Unexpected own load rows %',n; END IF;
  IF (SELECT count(*) FROM public.business_requests WHERE company_id=c2)<>0 THEN RAISE EXCEPTION 'Load tenant isolation failure'; END IF;
  LOOP
-  SELECT array_agg(id) INTO batch FROM (SELECT id FROM public.business_requests WHERE company_id=c1 ORDER BY id LIMIT 300 OFFSET off) p;
+  SELECT array_agg(id ORDER BY id) INTO batch FROM (SELECT id FROM public.business_requests WHERE company_id=c1 ORDER BY id LIMIT 300 OFFSET off) p;
   EXIT WHEN batch IS NULL;
   ids:=ids||batch; off:=off+cardinality(batch);
  END LOOP;
  IF cardinality(ids)<>6001 OR (SELECT count(DISTINCT id) FROM unnest(ids) id)<>6001 THEN RAISE EXCEPTION 'Load pagination lost or duplicated rows'; END IF;
+ LOOP
+  SELECT array_agg(id ORDER BY id) INTO batch FROM (SELECT id FROM public.business_requests WHERE company_id=c1 AND (last_id IS NULL OR id>last_id) ORDER BY id LIMIT 300) p;
+  EXIT WHEN batch IS NULL;
+  cursor_ids:=cursor_ids||batch; last_id:=batch[cardinality(batch)];
+ END LOOP;
+ IF ids IS DISTINCT FROM cursor_ids THEN RAISE EXCEPTION 'Keyset pagination differs from offset pagination'; END IF;
+ RAISE NOTICE 'OK keyset and offset pagination identical over 6,001 rows';
  EXECUTE 'RESET ROLE';
  RAISE NOTICE 'OK 12,000 extra rows, 6,001 own requests, complete pagination, zero foreign rows';
 END $load$;
