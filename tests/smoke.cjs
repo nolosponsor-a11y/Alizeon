@@ -68,6 +68,9 @@ function runNew(sources){
  const empty=copy();empty.tables.companies[0].id=' ';check('Sauvegarde : identifiant vide refusé',T.inspectSnapshot(empty).errors.length>0);
  const member=copy();member.tables.company_members=[{company_id:'c1',user_id:123}];check('Sauvegarde : identifiant membre invalide refusé',T.inspectSnapshot(member).errors.length>0);
  const prospect=copy();prospect.tables.studio_prospects=[{id:'p1',company_id:null}];check('Sauvegarde : prospect sans entreprise accepté',T.inspectSnapshot(prospect).errors.length===0);
+ const settings=copy();settings.tables.studio_settings=[{id:1}];check('Sauvegarde : identifiant numérique des paramètres accepté',T.inspectSnapshot(settings).errors.length===0);
+ settings.tables.studio_settings[0].id=2;check('Sauvegarde : identifiant de paramètres hors schéma refusé',T.inspectSnapshot(settings).errors.length>0);
+ settings.tables.studio_settings[0].id=1;settings.tables.studio_settings.push({id:1});check('Sauvegarde : doublon des paramètres refusé',T.inspectSnapshot(settings).errors.length>0);
  return {checks,sample};
 }
 const root=path.resolve(__dirname,'..');const sources=Object.fromEntries(["business-model.js","demo-model.js","studio-live-model.js","demo-v8.js","workspace-tools.js"].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')]));
