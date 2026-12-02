@@ -57,7 +57,7 @@ function runNew(sources){
  const xref=Number(pdf.match(/startxref\n(\d+)/)[1]);check('PDF : structure et index',pdf.startsWith('%PDF-1.4')&&pdf.slice(xref,xref+4)==='xref'&&pdf.includes('/Count 2'));
  check('PDF : offsets cohérents',pdf.slice(xref).split('\n').slice(3).filter(l=>/^\d{10} 00000 n/.test(l)).every((l,i)=>pdf.slice(Number(l.slice(0,10))).startsWith((i+1)+' 0 obj')));
  check('Image JPEG bornée',T.validImage('data:image/jpeg;base64,/9j/2Q==',40000)&&!T.validImage('data:image/svg+xml;base64,AAAA',40000)&&!T.validImage('data:image/jpeg;base64,'+'A'.repeat(40001),40000));
- const tables=Object.fromEntries(['companies','company_members','studio_admins','studio_settings','studio_prospects','studio_clients','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_ledger','business_public_sites','business_requests','business_resources','business_site_change_requests','business_site_settings','business_site_revisions','business_tasks','alizeon_audit_log'].map(k=>[k,[]]));tables.companies=[{id:'c1'}];tables.business_contacts=[{id:'a',company_id:'c1'}];tables.business_requests=[{id:'r',company_id:'c1',contact_id:'a'}];const sample={format:'alizeon-data-export-v2',exported_at:'2026-12-01T10:00:00Z',tables};
+ const tables=Object.fromEntries(['companies','company_members','studio_admins','studio_settings','studio_prospects','studio_clients','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_ledger','business_public_sites','business_requests','business_resources','business_site_change_requests','business_site_settings','business_site_revisions','business_tasks','alizeon_audit_log'].map(k=>[k,[]]));tables.companies=[{id:'c1'}];tables.studio_settings=[{id:1}];tables.business_contacts=[{id:'a',company_id:'c1'}];tables.business_requests=[{id:'r',company_id:'c1',contact_id:'a'}];const sample={format:'alizeon-data-export-v2',exported_at:'2026-12-01T10:00:00Z',tables};
  check('Sauvegarde : références valides',T.inspectSnapshot(sample).errors.length===0);
  tables.business_requests[0].contact_id='absent';check('Sauvegarde : référence orpheline détectée',T.inspectSnapshot(sample).errors.length>0);tables.business_requests[0].contact_id='a';
  rejected('Sauvegarde : format étranger refusé',()=>T.inspectSnapshot({...sample,format:'other'}));
@@ -82,6 +82,9 @@ function runNew(sources){
  const settings=copy();settings.tables.studio_settings=[{id:1}];check('Sauvegarde : identifiant numérique des paramètres accepté',T.inspectSnapshot(settings).errors.length===0);
  settings.tables.studio_settings[0].id=2;check('Sauvegarde : identifiant de paramètres hors schéma refusé',T.inspectSnapshot(settings).errors.length>0);
  settings.tables.studio_settings[0].id=1;settings.tables.studio_settings.push({id:1});check('Sauvegarde : doublon des paramètres refusé',T.inspectSnapshot(settings).errors.length>0);
+ const noSettings=copy();noSettings.tables.studio_settings=[];check('Sauvegarde : paramètres Studio obligatoires',T.inspectSnapshot(noSettings).errors.length>0);
+ rejected('Sauvegarde : export incomplet bloqué',()=>T.requireSnapshot(noSettings));
+ check('Sauvegarde : export cohérent autorisé',T.requireSnapshot(sample).errors.length===0);
  return {checks,sample};
 }
 const root=path.resolve(__dirname,'..');const sources=Object.fromEntries(["business-model.js","demo-model.js","studio-live-model.js","demo-v8.js","workspace-tools.js"].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')]));
