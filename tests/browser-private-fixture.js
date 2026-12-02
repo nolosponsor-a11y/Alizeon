@@ -2,7 +2,7 @@
 // Browser-only fixture. All reads, writes and identities are fictitious and in memory.
 (function(){
  const c1='20000000-0000-4000-8000-000000000001',c2='20000000-0000-4000-8000-000000000002',uid='10000000-0000-4000-8000-000000000001';
- const site=location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||location.pathname.endsWith('backup.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
+ const site=location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||location.pathname.endsWith('studio-stripe.html')||location.pathname.endsWith('backup.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
  const row=(id,company_id,x)=>({id,company_id,row_version:0,created_at:'2026-12-01T10:00:00Z',...x});
  const rows={
  companies:[{id:c1,row_version:0,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,row_version:0,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
@@ -51,7 +51,7 @@
    }catch(e){return Promise.reject(e).then(resolve,reject)}
   }};return q;
  }
- const auth={getUser:async()=>({data:{user:globalThis.__fixtureUser}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
+ const auth={getUser:async()=>({data:{user:globalThis.__fixtureUser}}),getSession:async()=>{if(globalThis.__fixturePauseSession){globalThis.__fixturePauseSession=false;await new Promise(r=>globalThis.__fixtureResumeSession=r);}return {data:{session:{user:globalThis.__fixtureUser,access_token:'fictional-token'}}};},onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
  async function rpc(name,args){
  if(name==='studio_save_client'||name==='studio_save_client_checked'){
   if(!admin)throw Error('Fixture admin required');
@@ -73,5 +73,6 @@
  const result=rows.business_requests.filter(x=>x.company_id===args.p_company&&(plan!=='Essentiel'||x.kind==='other'&&x.details?.source==='public_site'&&!x.starts_at&&!x.ends_at&&x.amount_cents==null&&!x.contact_id&&!x.catalog_id&&!x.resource_id)&&JSON.stringify(x).toLowerCase().includes(String(args.p_search||'').toLowerCase())).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||String(b.id).localeCompare(String(a.id)));
  return {data:{total:result.length,rows:result.slice(args.p_offset,args.p_offset+40).map(x=>structuredClone(x))},error:null};
  }
+ const originalFetch=globalThis.fetch;globalThis.fetch=async (url,options)=>{if(String(url).includes('/functions/v1/stripe-test-')){calls.push({operation:'billing',body:JSON.parse(options.body)});const studio=String(url).endsWith('stripe-test-studio');return Response.json(studio?{mode:'test',subscriptions:[],invoices:[],events:[]}:{mode:'test',plan:'Premium',business_plan:'Premium',invoices:[],linked:false,access_managed:false});}return originalFetch(url,options);};
  globalThis.supabase={createClient:()=>({auth,from:query,rpc,functions:{invoke:async(name,options)=>{calls.push({operation:'invoke',name,body:structuredClone(options.body)});return {data:{ok:true},error:null};}}})};
 })();

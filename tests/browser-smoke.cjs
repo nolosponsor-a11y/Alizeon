@@ -252,18 +252,35 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   await key('Escape','Escape',27);assert.equal(await visible('#studio-dialog'),false);
   noErrors('demo keyboard navigation');console.log('OK keyboard menu open/close, focus return, named demo dialog and native Escape');count++;
 
+
+  // Auth change during getSession must not send a further billing request.
+  for(const [page,view,refresh,rootId,lockId] of [['company-billing.html?company=20000000-0000-4000-8000-000000000001','billing-view','billing-refresh','billing-content','billing-lock'],['studio-stripe.html','stripe-private','stripe-refresh','stripe-content','stripe-lock']]){
+   await navigate(page);await until(()=>visible('#'+view),page+' billing view');
+   await until(()=>evaluate('!document.getElementById('+JSON.stringify(refresh)+').disabled&&window.__fixtureCalls.some(x=>x.operation==="billing")'),page+' initial fictional overview');
+   const countBefore=await evaluate('window.__fixtureCalls.filter(x=>x.operation==="billing").length');
+   await evaluate('window.__fixturePauseSession=true');await click('#'+refresh);
+   await until(()=>evaluate('typeof window.__fixtureResumeSession==="function"'),page+' paused token read');
+   await evaluate('(()=>{window.__fixtureAuth("SIGNED_OUT",null);window.__fixtureResumeSession()})()');
+   await until(()=>visible('#'+lockId),page+' locked');
+   await sleep(100);
+   assert.equal(await evaluate('window.__fixtureCalls.filter(x=>x.operation==="billing").length'),countBefore);
+   assert.equal(await evaluate('document.getElementById('+JSON.stringify(rootId)+').textContent'),'');
+   noErrors(page+' billing identity race');
+  }
+  console.log('OK both billing screens discard session changes before transport');count++;
   // Focused accessibility audit: real accessibility tree and computed solid colors.
   // This is not a full WCAG conformance test (images, gradients and human checks excluded).
+  const accessibilityIssues=[];
   async function checkNames(label){
    const ax=await rpc('Accessibility.getFullAXTree');
    const interactive=new Set(['button','link','textbox','searchbox','combobox','checkbox','radio','slider','spinbutton','switch','menuitem']);
    const bad=ax.nodes.filter(n=>!n.ignored&&interactive.has(n.role?.value)&&!String(n.name?.value||'').trim()).map(n=>({role:n.role.value,id:n.backendDOMNodeId}));
-   assert.deepEqual(bad,[],label+' unnamed interactive controls');
+   if(bad.length)accessibilityIssues.push({label,unnamed:bad});
   }
   async function contrast(selector,label){
    const results=await evaluate(`(()=>{const parse=s=>{const m=s.match(/^rgba?\\(([^)]+)\\)$/);return m?m[1].split(',').map(Number):null},blend=(a,b)=>a.slice(0,3).map((v,i)=>v*(a[3]??1)+b[i]*(1-(a[3]??1))),lum=a=>a.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);return [...document.querySelectorAll(${JSON.stringify(selector)})].map(e=>{const c=getComputedStyle(e),fg=parse(c.color),stack=[];let n=e;while(n){const style=getComputedStyle(n);if(style.backgroundImage!=='none'||Number(style.opacity)!==1)return null;const bg=parse(style.backgroundColor);if(bg)stack.push(bg);if(bg&&(bg[3]??1)===1)break;n=n.parentElement;}if(!fg)return null;let bg=[255,255,255];for(const layer of stack.reverse())bg=blend(layer,bg);const a=lum(blend(fg,bg)),z=lum(bg);return {ratio:(Math.max(a,z)+.05)/(Math.min(a,z)+.05),foreground:c.color,background:bg,text:e.textContent.trim().slice(0,50)};}).filter(Boolean)})()`);
    assert.ok(results.length,label+' no measurable color pairs');
-   for(const v of results)assert.ok(v.ratio>=4.5,label+' contrast '+JSON.stringify(v));
+   for(const v of results)if(v.ratio<4.5)accessibilityIssues.push({label,...v});
    return results.length;
   }
   let pairs=0,views=0;
@@ -281,6 +298,7 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   await navigate('backup.html');await until(()=>visible('#backup-create'),'a11y backup');await checkNames('Backup');views++;
   await navigate('notifications.html?space=business&company=20000000-0000-4000-8000-000000000001');await until(()=>visible('#notify-view'),'a11y notifications');await checkNames('Notifications');views++;
   await navigate('entreprise.html?site=fixture-alpha');await until(()=>visible('#site-view'),'a11y public site');await checkNames('Public client site');views++;
+  assert.deepEqual(accessibilityIssues,[],'Accessibility issues: '+JSON.stringify(accessibilityIssues));
   console.log('OK '+views+' accessibility tree views, '+pairs+' solid-color text contrast pairs (WCAG AA 4.5:1 target)');count++;
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}

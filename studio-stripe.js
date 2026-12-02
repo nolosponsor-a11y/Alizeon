@@ -6,12 +6,12 @@ const money=(n,c='eur')=>Number.isFinite(n)&&c==='eur'?new Intl.NumberFormat('fr
 const date=n=>n?new Date(n*1000).toLocaleDateString('fr-FR',{timeZone:'Indian/Reunion'}):'—';
 const plans={Essentiel:[2990,5000],Pro:[4990,8000],Premium:[7990,13000]};
 const labels={active:'Actif',trialing:'Essai',past_due:'En retard',unpaid:'Impayé',canceled:'Résilié',incomplete:'Incomplet',incomplete_expired:'Expiré',paused:'En pause',paid:'Payée',open:'Ouverte',draft:'Brouillon',void:'Annulée',uncollectible:'Irrécouvrable'};
-let sb,user=null,busy=false,epoch=0,state=null,checkout=null;
+let sb,user=null,pendingUserId=null,busy=false,epoch=0,state=null,checkout=null;
 const msg=(s,bad=false)=>{status.textContent=s;status.classList.toggle('error',bad);};
-const lock=s=>{epoch++;user=null;state=null;checkout=null;root.replaceChildren();priv.hidden=true;lockView.hidden=false;$('stripe-lock-message').textContent=s;globalThis.AlizeonUX?.finish();busy=false;};
+const lock=s=>{epoch++;user=null;pendingUserId=null;state=null;checkout=null;$('live-email').textContent='';root.replaceChildren();priv.hidden=true;lockView.hidden=false;$('stripe-lock-message').textContent=s;globalThis.AlizeonUX?.finish();busy=false;};
 const setBusy=v=>{busy=v;$('stripe-refresh').disabled=v;root.querySelectorAll('button').forEach(b=>b.disabled=v);};
-async function authorize(){const {data,error}=await sb.auth.getUser();if(error||!data?.user?.email_confirmed_at||data.user.is_anonymous)throw Error('Connectez-vous dans Studio.');const u=data.user;const a=await sb.from('studio_admins').select('user_id').eq('user_id',u.id).maybeSingle();if(a.error||a.data?.user_id!==u.id)throw Error('Accès administrateur requis.');if(user&&user.id!==u.id)throw Error('Session modifiée.');return u;}
-async function call(body){const u=await authorize();const s=await sb.auth.getSession();if(!s.data?.session?.access_token||s.data.session.user.id!==u.id)throw Error('Session expirée.');return globalThis.AB.postTestBilling('stripe-test-studio',s.data.session.access_token,body);}
+async function authorize(token=epoch){const {data,error}=await sb.auth.getUser();if(error||!data?.user?.email_confirmed_at||data.user.is_anonymous)throw Error('Connectez-vous dans Studio.');const u=data.user;if(token!==epoch||(user||pendingUserId)&&u.id!==(user?.id||pendingUserId))throw Error('Session modifiée.');pendingUserId=u.id;const a=await sb.from('studio_admins').select('user_id').eq('user_id',u.id).maybeSingle();if(a.error||a.data?.user_id!==u.id)throw Error('Accès administrateur requis.');if(token!==epoch)throw Error('Session interrompue.');return u;}
+async function call(body){const token=epoch;const u=await authorize(token);const s=await sb.auth.getSession();if(token!==epoch||!s.data?.session?.access_token||s.data.session.user.id!==u.id)throw Error('Session expirée.');return globalThis.AB.postTestBilling('stripe-test-studio',s.data.session.access_token,body);}
 const panel=(t,b)=>'<section class="panel"><h2>'+esc(t)+'</h2>'+b+'</section>';
 const kpi=(t,v,n='')=>'<div class="kpi"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><span>'+esc(n)+'</span></div>';
 const row=(t,d,a='')=>'<article class="record"><div><h3>'+esc(t)+'</h3><div class="live-meta">'+d.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div></div><div class="actions">'+a+'</div></article>';
@@ -39,6 +39,6 @@ const t=epoch;setBusy(true);msg('Opération de test en cours…');try{const d=aw
 $('stripe-refresh').addEventListener('click',refresh);$('stripe-logout').addEventListener('click',async()=>{lock('Déconnexion.');try{await sb.auth.signOut({scope:'local'});}catch{}});
 if(!globalThis.supabase?.createClient){lock('Bibliothèque indisponible. Actualisez en ligne.');return;}
 sb=globalThis.supabase.createClient('https://cwahvlahpfnpdkxwptju.supabase.co','sb_publishable_BkOw4KC3S2G7gSWMxxuqow_StIMkYlT',{auth:{storage:sessionStorage,storageKey:'alizeon-studio-live-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(user&&session?.user?.id!==user.id))lock('Session interrompue. Retournez dans Studio.');});
-(async()=>{const t=epoch;try{const u=await authorize();if(t!==epoch)return;user=u;priv.hidden=false;lockView.hidden=true;$('live-email').textContent=u.email;await refresh();}catch(e){if(t===epoch)lock(e.message);}})();
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||((user||pendingUserId)&&session?.user?.id!==(user?.id||pendingUserId)))lock('Session interrompue. Retournez dans Studio.');});
+(async()=>{const t=epoch;try{const u=await authorize();if(t!==epoch)return;user=u;pendingUserId=null;priv.hidden=false;lockView.hidden=true;$('live-email').textContent=u.email;await refresh();}catch(e){if(t===epoch)lock(e.message);}})();
 })();
