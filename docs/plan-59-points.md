@@ -1,5 +1,5 @@
 # Suivi des 59 points — Alizéon
-2 décembre 2026. Révision technique testée : `9af170d5390c3a2d7871fb113b7f36266abd3cd1`. [Trois jobs réussis](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/46870865119).
+2 décembre 2026. Révision technique testée : `52230a367bb82aa9ca1e2b5cf34cb4e179289a1e`. [Cinq jobs réussis](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/46876209958).
 
 V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document/procédure préparé(e) ; P = couverture partielle ; E = vérification externe bloquée. Aucun statut n'autorise à lui seul un lancement commercial.
 
@@ -42,7 +42,7 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 28. **V — Brouillons, aperçus et historique** : SQL et navigateur ; aperçu privé sans soumission.
 - 29. **V — Quatre mises en page** : SQL publication et Chromium desktop/mobile.
 - 30. **V — SEO et métadonnées de bêta** : Titres, langue, viewport, noindex ; indexation réelle volontairement désactivée.
-- 31. **P — Accessibilité et liens** : 207 références locales, noms des fenêtres, étiquettes des champs, navigation clavier et focus ; 15 vues de l'arbre d'accessibilité sans contrôle interactif sans nom, 90 couples de couleurs unies ciblés au seuil 4,5:1. Trois corrections de contraste. Audit WCAG intégral, lecteurs d'écran et Safari réels non réalisés.
+- 31. **P — Accessibilité et liens** : audit autonome approfondi terminé ; axe-core 4.14.1, 45 vues desktop/mobile, aucune violation détectée après corrections, 17 vues avec contrôles manuels nécessaires (contraste sur fonds complexes, ARIA, correspondance nom/libellé). Navigation clavier, 209 références locales, noms des champs et dialogues contrôlés. Pas de certification WCAG ni de test Safari/lecteur d'écran réel.
 
 ## Stripe
 - 32. **V — Checkout simulé** : 14 groupes exact handler Deno avec transport fictif.
@@ -73,10 +73,10 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 - 51. **D — Support et maintenance** : Processus documenté sans SLA inventé.
 
 ## Double audit final
-- 52. **P — Revue de l'ensemble du code** : revue complémentaire de la facturation, des sessions, de la PWA et des styles ; protection du transport de facturation contre une interruption d'identité testée sur les deux écrans. Pas d'audit exhaustif indépendant ni de certification.
-- 53. **V — Parcours utilisateur** : 41 groupes Chromium, backends fictifs, cinq largeurs d'écran.
+- 52. **P — Revue de l'ensemble du code** : phase autonome terminée dans le périmètre défini ; contrôle SQL des droits et RLS, SDK versionné et SRI, audit npm sans vulnérabilité connue, CSP sur les 20 pages, rendu de chaînes non fiables testé, 50 fichiers contrôlés pour les motifs de secrets. Audit de sécurité indépendant exhaustif non réalisé.
+- 53. **V — Parcours utilisateur** : 42 groupes Chromium fonctionnels et 43 avec audit axe-core, backends fictifs, cinq largeurs d'écran pour les scénarios fonctionnels.
 - 54. **V — Correction des anomalies reproduites** : Anomalies CI traitées, suite finale verte ; inconnues possibles.
-- 55. **V — Relancer les tests GitHub** : Trois jobs réussis sur la révision de référence.
+- 55. **V — Relancer les tests GitHub** : cinq jobs réussis (logique, restauration, navigateur, accessibilité, dépendances).
 - 56. **V — Cohérence GitHub et Supabase** : 30 migrations correspondantes, six Edge Functions identiques.
 - 57. **E — Déploiement Cloudflare** : mesure transitoire effective, cinq fichiers de travail testés renvoient 404, quatre scripts et quatre politiques cache/indexation conformes. Manifeste absent ; sortie dist à appliquer dans Cloudflare. Voir deploiement-public.md.
 - 58. **D — Préparation version candidate V1.0** : Révision technique identifiée, V0.9.2 reste affichée jusqu'à validation.
@@ -87,3 +87,6 @@ V = validé dans le périmètre automatisé ou vérifié indiqué ; D = document
 
 ## Dernière revue — limites
 Forfait Supabase vérifié : Free. La protection des mots de passe divulgués exige Pro ou supérieur selon la documentation officielle : https://supabase.com/docs/guides/auth/password-security . Aucun changement de forfait ni dépense. Les tests de navigateur utilisent Chromium et des données fictives, pas Safari iPhone ni les services Auth et Stripe réels. Aucun lancement commercial.
+
+## Clôture de la phase autonome
+Les deux points P conservent leur statut : les contrôles autonomes définis sont terminés, mais la conformité intégrale WCAG et un audit indépendant de sécurité ne peuvent pas être déclarés sur la base de seuls tests automatisés. Les tests sur appareils réels, la décision sur le forfait Supabase, Cloudflare (sortie dist, manifeste) et la validation commerciale restent nécessaires. Le rapport [audit final](audit-final-v0.9.2.md) documente les preuves et limites. Aucun paiement réel activé.

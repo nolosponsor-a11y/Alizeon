@@ -107,3 +107,9 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Relancer le workflow public sur le commit publié : manifeste, quatre empreintes, cache/noindex et absence des trois fichiers de travail. Le contrôle précédent a confirmé que ces fichiers étaient encore servis.
 
 - [ ] Après application de dist, confirmer le manifeste et les empreintes. Les redirections transitoires ont déjà produit cinq réponses 404, mais ne constituent pas une preuve d'exclusion physique des fichiers.
+
+## P. Clôture audit autonome : vérifications humaines
+- [ ] Confirmer que le SDK réel se charge avec SRI sur le déploiement Cloudflare, puis connexion Auth fictive et navigation dans les huit pages concernées. Confirmer les en-têtes et le manifeste après configuration dist.
+- [ ] Reprendre les résultats axe incomplets (17 vues) : contrastes sur fonds complexes, particulièrement accueil, illustrations des démonstrations et menus mobiles ; attributs ARIA et correspondance des noms/libellés sur l'accueil. Les détails de règles sont dans les journaux du job accessibility-audit. Tester zoom, clavier, lecteur d'écran (VoiceOver), reflow et cibles tactiles sur les appareils réels.
+- [ ] Contrôle indépendant de sécurité si nécessaire avant mise en production commerciale ; valider protection des mots de passe et les réglages réels d'Auth. Pas de test intrusif sur données client réelles.
+- [ ] Valider les 59 points et les conditions du lancement à partir du [rapport final](audit-final-v0.9.2.md). Ne pas confondre résultats automatisés et certification.
