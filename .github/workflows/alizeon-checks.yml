@@ -28,3 +28,5 @@ jobs:
         run: node tests/smoke.cjs
       - name: Tests du service worker
         run: node tests/studio-worker.cjs
+      - name: Tests approfondis des sauvegardes
+        run: node tests/backup-crypto.cjs
