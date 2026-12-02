@@ -2,6 +2,7 @@
 // Deliberately limited to deterministic CI fixtures, not a production restore utility.
 const fs=require('node:fs'), assert=require('node:assert/strict');
 const order=['companies','studio_admins','company_members','studio_settings','studio_clients','studio_prospects','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_resources','business_requests','business_ledger','business_tasks','business_site_settings','business_public_sites','business_site_change_requests','business_site_revisions','alizeon_audit_log'];
+const versioned=["studio_settings","business_catalog","business_contacts","business_requests","business_tasks","business_resources","business_ledger","studio_prospects","studio_sites","studio_subscriptions","studio_finance","studio_planning","studio_support","studio_documents"];
 const audits={companies:'audit_company_change',company_members:'audit_membership_change',studio_subscriptions:'audit_subscription_change',business_site_settings:'audit_site_draft_change',business_public_sites:'audit_publication_change',business_site_change_requests:'audit_site_request_change'};
 function read(file){
  const s=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -9,6 +10,7 @@ function read(file){
  assert.deepEqual(Object.keys(s.tables).sort(),[...order].sort());
  assert.deepEqual(s.tables.companies.map(x=>x.slug).sort(),['ci-source-a','ci-source-b']);
  for(const table of order)assert.ok(Array.isArray(s.tables[table])&&s.tables[table].length>0,'Missing CI fixture: '+table);
+ for(const table of versioned)for(const row of s.tables[table]){if(!Object.hasOwn(row,'row_version'))row.row_version=0;assert.ok(Number.isSafeInteger(row.row_version)&&row.row_version>=0,'Invalid row revision: '+table);}
  return s;
 }
 if(process.env.GITHUB_ACTIONS!=='true')throw Error('CI fixtures only');
@@ -30,10 +32,14 @@ if(mode==='prepare'){
  sql.push('ALTER TABLE public.studio_settings ENABLE TRIGGER alizeon_bump_row_version;');
  sql.push('COMMIT;');
  fs.writeFileSync(target,sql.join('\n')+'\n');
+}else if(mode==='legacy-fixture'){
+ for(const table of versioned)for(const row of s.tables[table])delete row.row_version;
+ fs.writeFileSync(target,JSON.stringify(s));
 }else if(mode==='compare'){
  const t=read(target);
  for(const table of order){
-  const canonical=rows=>rows.map(x=>JSON.stringify(x)).sort();
+  const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+  const canonical=rows=>rows.map(x=>JSON.stringify(stable(x))).sort();
   assert.deepEqual(canonical(t.tables[table]),canonical(s.tables[table]),'Restored table differs: '+table);
   console.log('OK restored '+table+' ('+t.tables[table].length+' fictional rows)');
  }

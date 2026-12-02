@@ -85,6 +85,9 @@ function runNew(sources){
  const noSettings=copy();noSettings.tables.studio_settings=[];check('Sauvegarde : paramètres Studio obligatoires',T.inspectSnapshot(noSettings).errors.length>0);
  rejected('Sauvegarde : export incomplet bloqué',()=>T.requireSnapshot(noSettings));
  check('Sauvegarde : export cohérent autorisé',T.requireSnapshot(sample).errors.length===0);
+ const revision=copy();revision.tables.studio_settings[0].row_version=0;revision.tables.business_requests[0].row_version=7;check('Sauvegarde : révisions valides acceptées',T.inspectSnapshot(revision).errors.length===0);
+ for(const value of [-1,1.5,null,'3',Number.MAX_SAFE_INTEGER+1]){revision.tables.studio_settings[0].row_version=value;check('Sauvegarde : révision invalide refusée '+String(value),T.inspectSnapshot(revision).errors.length>0);}
+ delete revision.tables.studio_settings[0].row_version;delete revision.tables.business_requests[0].row_version;check('Sauvegarde : ancien export sans révision accepté',T.inspectSnapshot(revision).errors.length===0);
  return {checks,sample};
 }
 const root=path.resolve(__dirname,'..');const sources=Object.fromEntries(["business-model.js","demo-model.js","studio-live-model.js","demo-v8.js","workspace-tools.js"].map(p=>[p,fs.readFileSync(path.join(root,p),'utf8')]));

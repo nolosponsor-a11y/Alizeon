@@ -25,6 +25,7 @@ COMMIT;
 SQL
 }
 snapshot alizeon_ci_source > "$tmp/source.json"
+node tests/restore-rehearsal.cjs legacy-fixture "$tmp/source.json" "$tmp/legacy.json"
 node tests/restore-rehearsal.cjs prepare "$tmp/source.json" "$tmp/restore.sql"
 db alizeon_ci_restore -q < "$tmp/restore.sql"
 snapshot alizeon_ci_restore > "$tmp/target.json"
@@ -66,3 +67,14 @@ results="$(cat "$tmp/writer-a" "$tmp/writer-b" | grep -E '^[01]$' | sort | tr '\
 final_version="$(db alizeon_ci_restore -Atq -c "SELECT row_version FROM public.business_catalog WHERE id='$fixture_id'")"
 [[ "$final_version" == "$((version+1))" ]]
 echo 'OK two independent writers: one accepted, one rejected, one revision increment'
+# Recreate ONLY the disposable restore database and rehearse a pre-revision snapshot.
+db postgres -q -c 'DROP DATABASE alizeon_ci_restore;'
+db postgres -q -c 'CREATE DATABASE alizeon_ci_restore;'
+db alizeon_ci_restore -q < tests/restore-bootstrap.sql
+for migration in supabase/migrations/*.sql; do db alizeon_ci_restore -q < "$migration"; done
+node tests/restore-rehearsal.cjs prepare "$tmp/legacy.json" "$tmp/legacy-restore.sql"
+db alizeon_ci_restore -q < "$tmp/legacy-restore.sql"
+snapshot alizeon_ci_restore > "$tmp/legacy-target.json"
+node tests/restore-rehearsal.cjs compare "$tmp/legacy.json" "$tmp/legacy-target.json"
+db alizeon_ci_restore -q < tests/restore-checks.sql
+echo 'OK legacy snapshot without revision columns restored in disposable database'
