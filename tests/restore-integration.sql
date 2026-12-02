@@ -294,3 +294,27 @@ BEGIN
  RAISE NOTICE 'OK test lead idempotency, hourly limit and fictional email restriction';
 END $leads$;
 ROLLBACK;
+
+-- Explicit collaborator role matrix on the restored fictional database.
+BEGIN;
+DO $roles$
+DECLARE c1 uuid:='20000000-0000-4000-8000-000000000001'; c2 uuid:='20000000-0000-4000-8000-000000000002'; u uuid:='10000000-0000-4000-8000-000000000002'; r text; n integer;
+BEGIN
+ UPDATE public.companies SET business_plan='Premium' WHERE id=c1;
+ PERFORM set_config('request.jwt.claim.sub',u::text,true);
+ FOREACH r IN ARRAY ARRAY['owner','manager','staff'] LOOP
+  UPDATE public.company_members SET role=r WHERE company_id=c1 AND user_id=u;
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  IF (SELECT count(*) FROM public.business_catalog WHERE company_id=c1)<>1 THEN RAISE EXCEPTION 'Catalog read missing for %',r; END IF;
+  IF (SELECT count(*) FROM public.business_catalog WHERE company_id=c2)<>0 THEN RAISE EXCEPTION 'Foreign read for %',r; END IF;
+  UPDATE public.business_catalog SET name='Fixture role check' WHERE company_id=c1;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>(CASE WHEN r='staff' THEN 0 ELSE 1 END) THEN RAISE EXCEPTION 'Wrong write scope for %: %',r,n; END IF;
+  UPDATE public.business_catalog SET name='Forbidden' WHERE company_id=c2;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>0 THEN RAISE EXCEPTION 'Foreign write for %',r; END IF;
+  EXECUTE 'RESET ROLE';
+ END LOOP;
+ RAISE NOTICE 'OK owner manager staff catalog read/write and tenant isolation';
+END $roles$;
+ROLLBACK;

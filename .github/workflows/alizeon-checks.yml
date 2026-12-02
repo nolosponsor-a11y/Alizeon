@@ -69,6 +69,8 @@ jobs:
         run: node tests/finance-pdf.cjs
       - name: Parcours Checkout et portail test
         run: node tests/stripe-company.cjs
+      - name: Matrice formulaires secteurs et roles
+        run: node tests/form-matrix.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:
