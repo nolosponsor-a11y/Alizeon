@@ -59,3 +59,10 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Définir les procédures de support, incident et restauration.
 - [ ] Vérifier entreprise, facturation, fiscalité/TVA, mentions légales, CGV, confidentialité, domaine et configuration Stripe live séparée.
 - [ ] Autoriser explicitement le lancement commercial après correction des échecs et nouvelle validation.
+
+## H. Régressions complémentaires à contrôler sur les appareils
+- [ ] Après déconnexion et reconnexion avec un autre compte fictif, aucune ancienne fiche, notification ou donnée de facturation ne reste visible.
+- [ ] Vérifier qu'une perte de connexion pendant une actualisation ne déclenche pas d'écriture.
+- [ ] Après un enregistrement dont l'actualisation échoue, vérifier la fiche existante avant toute recréation.
+- [ ] En cas de réponse Stripe non confirmée, actualiser la facturation test avant de refaire une action ; vérifier le résultat côté Stripe test.
+- [ ] Vérifier que les listes et recherches Studio/Business restent complètes et que les droits sont inchangés.
