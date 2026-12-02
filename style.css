@@ -3,3 +3,6 @@
 
 /* V0.7 : navigation et zones tactiles */
 .nav-login{font-weight:650;border:1px solid var(--line);border-radius:6px;padding:9px 12px;white-space:nowrap}.admin-links summary{cursor:pointer;min-height:32px;font-size:13px}.admin-links[open] a{display:block;margin:10px 0 4px 12px}.contact-form input,.contact-form select,.contact-form textarea{font-size:16px}.footer-grid a{overflow-wrap:anywhere}#accueil,#solutions,#offres,#contact,#realisations,#apropos{scroll-margin-top:95px}@media(max-width:800px){nav .nav-login{border:0;border-bottom:1px solid var(--line);border-radius:0}.hero-copy,.hero-art,.contact-form{min-width:0}}@media(max-width:510px){.hero h1{font-size:clamp(39px,12vw,53px)}.mocknav{gap:5px}.footer-grid{grid-template-columns:1fr}.footer-grid>div:first-child{grid-column:auto}.footer-grid a,.footer-grid button{min-height:36px;display:flex;align-items:center}.admin-links summary{min-height:44px;display:flex;align-items:center}}
+
+/* Visible keyboard focus on the commercial site. */
+:is(button,a,input,select,textarea):focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #1d2420}

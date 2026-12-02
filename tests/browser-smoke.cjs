@@ -170,6 +170,69 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
    const img=await evaluate(`(async()=>{const T=window.AlizeonTools,c=document.createElement('canvas');c.width=1800;c.height=1000;const g=c.getContext('2d'),grad=g.createLinearGradient(0,0,c.width,c.height);grad.addColorStop(0,'#1D2420');grad.addColorStop(1,'#A28553');g.fillStyle=grad;g.fillRect(0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'fictional.png',{type:'image/png'}),results=[];for(const [limit,dim] of [[40000,400],[180000,1200]]){const data=await T.compressImage(file,limit,dim);const image=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=data});results.push(T.validImage(data,limit)&&Math.max(image.naturalWidth,image.naturalHeight)<=dim);}let refused=false;try{await T.compressImage(new File(['x'],'invalid.txt',{type:'text/plain'}),40000,400)}catch{refused=true}return {results,refused}})()`);
    assert.deepEqual(img,{results:[true,true],refused:true});noErrors(label+' preview and image compression');console.log('OK '+label+' four layouts, public forms, private preview and image compression');count++;
   }
+
+  // Full form round trips on an isolated, in-memory transport. No live accounts.
+  for(const size of [{width:1440,height:900,deviceScaleFactor:1,mobile:false},{width:393,height:852,deviceScaleFactor:3,mobile:true}]){
+   await rpc('Emulation.setDeviceMetricsOverride',size);
+   const cid='20000000-0000-4000-8000-000000000001',date='2026-12-02',label='forms '+size.width+'px';
+   async function fill(id,values){
+    const ok=await evaluate('(()=>{const f=document.getElementById('+JSON.stringify(id)+');for(const [k,v] of Object.entries('+JSON.stringify(values)+')){const e=f.elements.namedItem(k);if(!e)throw Error("Missing field "+k);e.value=v;}if(!f.checkValidity())return Array.from(f.querySelectorAll(":invalid")).map(e=>e.name);f.requestSubmit();return []})()');
+    assert.deepEqual(ok,[],id+' invalid form fields');
+   }
+   async function formCheck(id,dialog){
+    const a=await evaluate('(()=>{const f=document.getElementById('+JSON.stringify(id)+'),d=document.getElementById('+JSON.stringify(dialog)+');return {named:!!(d.getAttribute("aria-label")||d.getAttribute("aria-labelledby")),unlabelled:[...f.querySelectorAll("input,select,textarea")].filter(e=>e.type!=="hidden"&&!e.labels?.length&&!e.getAttribute("aria-label")&&!e.getAttribute("aria-labelledby")).map(e=>e.name)}})()');
+    assert.equal(a.named,true);assert.deepEqual(a.unlabelled,[]);
+    const ax=await rpc('Accessibility.getFullAXTree');assert.ok(ax.nodes.some(n=>n.role?.value==='dialog'&&n.name?.value&&!n.ignored),'Dialog accessible name');
+    await layout(size.width,label+' open '+dialog);
+   }
+   async function tab(prefix,k){if(size.mobile)await click('.menu-ws');await click('#'+prefix+'-nav [data-tab="'+k+'"]');await until(()=>evaluate('!document.getElementById('+JSON.stringify(prefix+'-refresh')+').disabled'),'load '+k);}
+   async function roundtrip(prefix,k,table,values,primary='id'){
+    await tab(prefix,k);
+    await click('#'+prefix+'-content [data-action=add]');
+    await formCheck(prefix+'-form',prefix+'-dialog');
+    await fill(prefix+'-form',values);
+    await until(()=>evaluate('!document.getElementById('+JSON.stringify(prefix+'-dialog')+').open'),'create '+table);
+    const id=await evaluate('window.__fixtureRows['+JSON.stringify(table)+'].find(r=>r.notes==='+JSON.stringify(values.notes)+'||r.details?.notes==='+JSON.stringify(values.notes)+')?.['+JSON.stringify(primary)+']');
+    assert.ok(id,'Created row '+table);
+    await click('#'+prefix+'-content [data-action=edit][data-id="'+id+'"]');
+    await fill(prefix+'-form',{notes:'Modifié '+values.notes});
+    await until(()=>evaluate('!document.getElementById('+JSON.stringify(prefix+'-dialog')+').open'),'edit '+table);
+    await click('#'+prefix+'-refresh');await until(()=>evaluate('!document.getElementById('+JSON.stringify(prefix+'-refresh')+').disabled'),'refresh '+table);
+    const row=await evaluate('window.__fixtureRows['+JSON.stringify(table)+'].find(r=>r['+JSON.stringify(primary)+']==='+JSON.stringify(id)+')');
+    assert.equal(row.notes??row.details?.notes,'Modifié '+values.notes);assert.ok(row.row_version>=1);await layout(size.width,label+' '+k);noErrors(label+' '+k);
+   }
+   await navigate('business.html');await until(()=>visible('#work-view'),label+' Business');
+   const business=[
+    ['catalog','business_catalog',{name:'Prestation test',price:'12.50',duration:'60',active:'yes',notes:'CRUD catalogue'}],
+    ['contacts','business_contacts',{name:'Contact test',email:'contact@example.invalid',notes:'CRUD contact '+('X'.repeat(1400))}],
+    ['resources','business_resources',{name:'Matériel test',kind:'Matériel',quantity:'2',status:'available',notes:'CRUD ressource'}],
+    ['requests','business_requests',{label:'Demande test',kind:'other',status:'pending',amount:'25',notes:'CRUD demande'}],
+    ['tasks','business_tasks',{label:'Tâche test',due:date,status:'todo',notes:'CRUD tâche'}],
+    ['ledger','business_ledger',{kind:'receipt',amount:'20',entry_date:date,notes:'CRUD recette'}]
+   ];
+   for(const [k,t,v] of business)await roundtrip('work',k,t,v);
+   await tab('work','site');
+   assert.equal(await evaluate('document.querySelector("#site-change textarea").maxLength'),1500);
+   await fill('site-change',{message:'Demande de modification fictive complète'});
+   await until(()=>evaluate('window.__fixtureRows.business_site_change_requests.some(r=>r.message==="Demande de modification fictive complète")'),'site change submitted');
+   await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'site change refreshed');
+   noErrors(label+' Business forms');console.log('OK '+label+' Business six create/edit round trips and site change');count++;
+   await navigate('studio-prive.html');await until(()=>visible('#private-view'),label+' Studio');
+   const studio=[
+    ['prospects','studio_prospects',{name:'Prospect test',sector:'Automobile',status:'À contacter',notes:'CRUD prospect'}],
+    ['clients','studio_clients',{name:'Client test',sector:'Beauté',status:'Actif',notes:'CRUD client'},'company_id'],
+    ['sites','studio_sites',{company_id:cid,name:'Site test',status:'En création',url:'https://example.com',notes:'CRUD site'}],
+    ['subscriptions','studio_subscriptions',{company_id:'20000000-0000-4000-8000-000000000002',plan:'Pro',status:'En attente',next_due:date,notes:'CRUD abonnement'}],
+    ['finance','studio_finance',{company_id:cid,label:'Écriture test',kind:'Recette',entry_date:date,amount:'12.50',notes:'CRUD finance'}],
+    ['planning','studio_planning',{company_id:cid,label:'Rendez-vous test',day:date,time_of_day:'14:30',status:'À faire',notes:'CRUD planning'}],
+    ['support','studio_support',{company_id:cid,label:'Assistance test',status:'Ouvert',priority:'Normale',notes:'CRUD support'}],
+    ['documents','studio_documents',{company_id:cid,label:'Devis test',kind:'Devis',status:'Brouillon',document_date:date,amount:'0',notes:'CRUD document '+('X'.repeat(1400))}]
+   ];
+   for(const [k,t,v,p] of studio)await roundtrip('live',k,t,v,p);
+   await tab('live','settings');await fill('live-settings',{name:'Studio fictif actualisé',client_goal:'12'});
+   await until(()=>evaluate('!document.getElementById("live-refresh").disabled'),'settings saved');assert.equal(await evaluate('window.__fixtureRows.studio_settings[0].client_goal'),12);
+   noErrors(label+' Studio forms');console.log('OK '+label+' Studio eight create/edit round trips and settings');count++;
+  }
   console.log(count+' real-browser scenario groups passed (desktop and mobile emulation)');
  }finally{if(ws)ws.close();if(chrome)chrome.kill();await new Promise(r=>server.close(r));await sleep(150);fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});}
 }

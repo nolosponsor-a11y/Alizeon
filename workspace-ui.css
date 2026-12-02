@@ -124,3 +124,10 @@ body[data-workspace] .login-card{padding:22px}
 
 #pwa-apply[hidden],#backup-create[hidden],#backup-report[hidden],#notify-view[hidden]{display:none!important}
 #backup-create label,#backup-inspect label{display:block;margin:.75rem 0}#backup-create input,#backup-inspect input{display:block;width:100%;margin-top:.35rem;box-sizing:border-box;font-size:16px;min-height:44px}#notify-unread{width:auto;min-height:0}#notify-status,#backup-status{overflow-wrap:anywhere}
+
+/* Keyboard focus, long content and dialogs — no change to the workspace palette. */
+body[data-workspace] :is(button,a,input,select,textarea):focus-visible,.public-business :is(button,a,input,select,textarea):focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #1d2420}
+body[data-workspace] .record>div,body[data-workspace] .panel,body[data-workspace] .form-grid>label{min-width:0}
+body[data-workspace] .record h3,body[data-workspace] .record small,body[data-workspace] .heading p,body[data-workspace] .form-error{overflow-wrap:anywhere}
+body[data-workspace] .form-grid :is(input,textarea,select){max-width:100%;min-width:0}
+body[data-workspace] dialog{overflow:auto;overscroll-behavior:contain}

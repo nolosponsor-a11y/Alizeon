@@ -38,9 +38,9 @@
     calls.push({table,columns,filters:structuredClone(filters),operation});
     let result=rows[table].filter(r=>filters.every(([k,op,v])=>op==='eq'?r[k]===v:op==='in'?v.includes(r[k]):r[k]>v)).slice();
     if(operation!=='read'){
-     if(!['business_tasks','studio_prospects','business_site_change_requests','studio_settings','alizeon_notification_reads'].includes(table))throw Error('Unsupported fictional write '+table);
+     if(!['business_tasks','business_catalog','business_contacts','business_resources','business_requests','business_ledger','studio_prospects','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_site_change_requests','studio_settings','alizeon_notification_reads'].includes(table))throw Error('Unsupported fictional write '+table);
      if(operation==='upsert'){for(const item of payload)if(!rows[table].some(r=>r.user_id===item.user_id&&r.event_key===item.event_key))rows[table].push({...item});result=[];}
-     else if(operation==='insert'){const item=row('fixture-'+rows[table].length,payload.company_id||null,payload);rows[table].push(item);result=[item];}
+     else if(operation==='insert'){const item=row(crypto.randomUUID(),payload.company_id||null,payload);rows[table].push(item);result=[item];}
      else{for(const r of result){Object.assign(r,payload);if(Number.isInteger(r.row_version))r.row_version++;}}
      if(globalThis.__fixtureWriteFailure==='after-commit'){globalThis.__fixtureWriteFailure=null;return Promise.resolve({status:0,error:{message:'fictional network loss'},data:null}).then(resolve,reject);}
     }
@@ -53,6 +53,20 @@
  }
  const auth={getUser:async()=>({data:{user:globalThis.__fixtureUser}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
  async function rpc(name,args){
+ if(name==='studio_save_client'||name==='studio_save_client_checked'){
+  if(!admin)throw Error('Fixture admin required');
+  let cid=args.p_id;
+  if(cid){
+   const c=rows.companies.find(x=>x.id===cid),s=rows.studio_clients.find(x=>x.company_id===cid);
+   if(!c||!s||name!=='studio_save_client_checked'||c.row_version!==args.p_company_version||s.row_version!==args.p_client_version)return {data:null,error:{message:'Fiche modifiée. Actualisez.'},status:400};
+   Object.assign(c,{name:args.p_name,sector:args.p_sector,row_version:c.row_version+1});
+   Object.assign(s,{contact:args.p_contact,email:args.p_email,status:args.p_status,notes:args.p_notes,row_version:s.row_version+1});
+  }else{
+   cid=crypto.randomUUID();rows.companies.push({id:cid,row_version:0,name:args.p_name,slug:'fixture-new-'+cid,status:'active',sector:args.p_sector,business_plan:'Essentiel',stripe_test_managed:false});
+   rows.studio_clients.push({company_id:cid,row_version:0,status:args.p_status,contact:args.p_contact,email:args.p_email,notes:args.p_notes});
+  }
+  calls.push({operation:'rpc',name,args:structuredClone(args)});return {data:cid,error:null,status:200};
+ }
  if(name!=='business_requests_page')throw Error('Unknown fixture RPC '+name);
  calls.push({table:'business_requests',operation:'page',args:structuredClone(args)});
  const plan=rows.companies.find(c=>c.id===args.p_company)?.business_plan;
