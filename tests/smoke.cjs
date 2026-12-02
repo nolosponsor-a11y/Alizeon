@@ -61,6 +61,17 @@ function runNew(sources){
  check('Sauvegarde : références valides',T.inspectSnapshot(sample).errors.length===0);
  tables.business_requests[0].contact_id='absent';check('Sauvegarde : référence orpheline détectée',T.inspectSnapshot(sample).errors.length>0);tables.business_requests[0].contact_id='a';
  rejected('Sauvegarde : format étranger refusé',()=>T.inspectSnapshot({...sample,format:'other'}));
+
+ const cr={id:'a',created_at:day+'T08:00:00Z'};
+ const fullStudio={prospects:[{...cr,name:'Prospect',status:'À contacter',next_followup:day,email:'fictif@example.invalid',notes:'Privé'}],sites:[{...cr,name:'Site',status:'En création',due:day,notes:'Privé'}],subscriptions:[{...cr,status:'Actif',plan:'Pro',next_due:day,notes:'Privé'}],planning:[{...cr,label:'Planning',status:'À faire',day,notes:'Privé'}],support:[{...cr,label:'Support',status:'Ouvert',priority:'Haute',notes:'Privé'}],changes:[{...cr,company_id:'c1',status:'pending',message:'Exemple',response:'Non nécessaire'}],companies:[{...cr,name:'Société',stripe_test_managed:true,stripe_test_status:'past_due',stripe_test_synced_at:day+'T08:00:00Z',stripe_test_paid:false}]};
+ const fullBusiness={requests:[{...cr,label:'Demande',status:'pending',details:{message:'Privé'}},{...cr,id:'b',label:'Rendez-vous',status:'confirmed',starts_at:day+'T12:00:00Z'}],tasks:[{...cr,label:'Tâche',status:'todo',due:day,notes:'Privé'}],changes:[{...cr,status:'resolved',response:'Exemple',message:'Non nécessaire'}],resources:[{...cr,name:'Ressource',details:{maintenance:day,expiry:day,insurance:day}}]};
+ for(const [mode,fixture] of [['studio',fullStudio],['business',fullBusiness]]){
+  const projected={};
+  for(const {key,columns} of T.alertSources(mode)){projected[key]=fixture[key].map(row=>Object.fromEntries(columns.split(',').filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]])));}
+  const allAlerts=T.alerts(fixture,mode,'c1',day),limited=T.alerts(projected,mode,'c1',day);
+  check('Notifications : projection identique '+mode,allAlerts.length>0&&JSON.stringify(allAlerts)===JSON.stringify(limited));
+  check('Notifications : notes et e-mails non téléchargés '+mode,Object.values(projected).flat().every(x=>!Object.hasOwn(x,'email')&&!Object.hasOwn(x,'notes')));
+ }
  const copy=()=>JSON.parse(JSON.stringify(sample));
  const missing=copy();delete missing.tables.business_requests[0].company_id;check('Sauvegarde : entreprise obligatoire absente refusée',T.inspectSnapshot(missing).errors.length>0);
  const nullCompany=copy();nullCompany.tables.business_contacts[0].company_id=null;check('Sauvegarde : entreprise obligatoire nulle refusée',T.inspectSnapshot(nullCompany).errors.length>0);
