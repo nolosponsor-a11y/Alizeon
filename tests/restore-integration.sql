@@ -1,0 +1,129 @@
+-- Integration scenarios: disposable CI database only. Every mutation is rolled back.
+DO $guard$ BEGIN IF current_database()<>'alizeon_ci_restore' THEN RAISE EXCEPTION 'CI restore target required'; END IF; END $guard$;
+BEGIN;
+SET LOCAL statement_timeout='15s';
+DO $integration$
+DECLARE
+ admin_uid uuid:='10000000-0000-4000-8000-000000000001'; owner_uid uuid:='10000000-0000-4000-8000-000000000002'; other_uid uuid:='10000000-0000-4000-8000-000000000003';
+ c1 uuid:='20000000-0000-4000-8000-000000000001'; c2 uuid:='20000000-0000-4000-8000-000000000002'; sid uuid:='30000000-0000-4000-8000-000000000001'; resource uuid:='60000000-0000-4000-8000-000000000001';
+ pid uuid; created uuid; due_date date; n integer; before_count integer; blocked boolean; s text; plan text; actual_due date;
+BEGIN
+ -- Transactional admin actions and duplicate submission protection.
+ due_date:=(now() AT TIME ZONE 'Indian/Reunion')::date-2;
+ IF EXISTS(SELECT 1 FROM public.studio_finance WHERE subscription_id=sid AND period=due_date) THEN due_date:=due_date-1; END IF;
+ UPDATE public.studio_subscriptions SET next_due=due_date WHERE id=sid;
+ SELECT count(*) INTO before_count FROM public.studio_finance;
+ PERFORM set_config('request.jwt.claim.sub',admin_uid::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ PERFORM public.studio_record_subscription(sid,due_date);
+ SELECT next_due INTO actual_due FROM public.studio_subscriptions WHERE id=sid;
+ IF actual_due IS DISTINCT FROM (due_date+interval '1 month')::date THEN RAISE EXCEPTION 'Wrong next billing date'; END IF;
+ IF (SELECT count(*) FROM public.studio_finance)<>before_count+1 THEN RAISE EXCEPTION 'Wrong number of payments'; END IF;
+ blocked:=false;
+ BEGIN PERFORM public.studio_record_subscription(sid,due_date); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked OR (SELECT count(*) FROM public.studio_finance)<>before_count+1 THEN RAISE EXCEPTION 'Duplicate manual payment'; END IF;
+ SELECT id INTO pid FROM public.studio_prospects LIMIT 1;
+ SELECT count(*) INTO before_count FROM public.companies;
+ created:=public.studio_convert_prospect(pid);
+ IF NOT EXISTS(SELECT 1 FROM public.studio_prospects WHERE id=pid AND company_id=created AND status='Converti') THEN RAISE EXCEPTION 'Prospect conversion mismatch'; END IF;
+ blocked:=false;
+ BEGIN PERFORM public.studio_convert_prospect(pid); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+ IF NOT blocked OR (SELECT count(*) FROM public.companies)<>before_count+1 THEN RAISE EXCEPTION 'Duplicate prospect conversion'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK transactional payments and conversion, duplicate attempts rejected';
+
+ -- Owner cannot cross tenant boundaries; overlapping reservation is rejected.
+ PERFORM set_config('request.jwt.claim.sub',owner_uid::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ blocked:=false;
+ BEGIN
+  INSERT INTO public.business_catalog(company_id,name,price_cents) VALUES(c2,'Forbidden fixture',100);
+ EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Cross-tenant insertion allowed'; END IF;
+ blocked:=false;
+ BEGIN
+  INSERT INTO public.business_requests(company_id,resource_id,kind,label,status,starts_at,ends_at) VALUES(c1,resource,'booking','Overlap','confirmed','2026-12-03T08:30:00Z','2026-12-03T09:30:00Z');
+ EXCEPTION WHEN exclusion_violation THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Resource overlap allowed'; END IF;
+ INSERT INTO public.business_requests(company_id,resource_id,kind,label,status,starts_at,ends_at) VALUES(c1,resource,'booking','Adjacent','confirmed','2026-12-03T09:00:00Z','2026-12-03T10:00:00Z');
+ INSERT INTO public.alizeon_notification_reads(user_id,event_key) VALUES(owner_uid,'business:ci:fixture');
+ blocked:=false;
+ BEGIN INSERT INTO public.alizeon_notification_reads(user_id,event_key) VALUES(other_uid,'business:ci:foreign'); EXCEPTION WHEN insufficient_privilege THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Other user read marker write allowed'; END IF;
+ EXECUTE 'RESET ROLE';
+ PERFORM set_config('request.jwt.claim.sub',other_uid::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ IF (SELECT count(*) FROM public.alizeon_notification_reads WHERE event_key='business:ci:fixture')<>0 THEN RAISE EXCEPTION 'Other user notification marker visible'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK tenant writes, booking conflict and notification read isolation';
+
+ -- Plan gates apply on real PostgreSQL RLS.
+ PERFORM set_config('request.jwt.claim.sub',owner_uid::text,true);
+ FOREACH plan IN ARRAY ARRAY['Essentiel','Pro','Premium'] LOOP
+  UPDATE public.companies SET business_plan=plan WHERE id=c1;
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT count(*) INTO n FROM public.business_catalog WHERE company_id=c1; IF n<>1 THEN RAISE EXCEPTION 'Catalog missing for %',plan; END IF;
+  SELECT count(*) INTO n FROM public.business_contacts WHERE company_id=c1; IF n<>CASE WHEN plan='Essentiel' THEN 0 ELSE 1 END THEN RAISE EXCEPTION 'Contact gate for %',plan; END IF;
+  SELECT count(*) INTO n FROM public.business_resources WHERE company_id=c1; IF n<>CASE WHEN plan='Premium' THEN 1 ELSE 0 END THEN RAISE EXCEPTION 'Resource gate for %',plan; END IF;
+  SELECT count(*) INTO n FROM public.business_ledger WHERE company_id=c1; IF n<>CASE WHEN plan='Premium' THEN 1 ELSE 0 END THEN RAISE EXCEPTION 'Ledger gate for %',plan; END IF;
+  EXECUTE 'RESET ROLE';
+ END LOOP;
+ RAISE NOTICE 'OK Essentiel, Pro and Premium database gates';
+
+ -- Simulated Stripe entitlements only: no API, webhook or payment invoked.
+ UPDATE public.companies SET stripe_test_managed=true,stripe_test_status='active',stripe_test_paid=true,stripe_test_plan='Premium',stripe_test_period_end=now()+interval '1 day' WHERE id=c1;
+ IF NOT alizeon_private.company_public_active(c1) THEN RAISE EXCEPTION 'Paid active entitlement denied'; END IF;
+ FOREACH s IN ARRAY ARRAY['pending','trialing','past_due','unpaid','canceled','incomplete','incomplete_expired','paused','expired','unlinked'] LOOP
+  UPDATE public.companies SET stripe_test_status=s WHERE id=c1;
+  IF alizeon_private.company_public_active(c1) THEN RAISE EXCEPTION 'Invalid entitlement %',s; END IF;
+ END LOOP;
+ UPDATE public.companies SET stripe_test_status='active',stripe_test_paid=false WHERE id=c1;
+ IF alizeon_private.company_public_active(c1) THEN RAISE EXCEPTION 'Unpaid entitlement allowed'; END IF;
+ UPDATE public.companies SET stripe_test_paid=true,stripe_test_period_end=now()-interval '1 second' WHERE id=c1;
+ IF alizeon_private.company_public_active(c1) THEN RAISE EXCEPTION 'Expired entitlement allowed'; END IF;
+ UPDATE public.companies SET stripe_test_period_end=now()+interval '1 day',stripe_test_plan='Pro' WHERE id=c1;
+ IF alizeon_private.company_public_active(c1) THEN RAISE EXCEPTION 'Incorrect plan allowed'; END IF;
+ UPDATE public.companies SET stripe_test_plan='Premium',stripe_test_status='past_due' WHERE id=c1;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(*) INTO n FROM public.business_catalog WHERE company_id=c1; IF n<>0 THEN RAISE EXCEPTION 'Unpaid catalog visible'; END IF;
+ SELECT count(*) INTO n FROM public.companies WHERE id=c1; IF n<>1 THEN RAISE EXCEPTION 'Owner billing access lost'; END IF;
+ EXECUTE 'RESET ROLE';
+ EXECUTE 'SET LOCAL ROLE anon';
+ SELECT count(slug) INTO n FROM public.business_public_sites WHERE slug='ci-source-a'; IF n<>0 THEN RAISE EXCEPTION 'Unpaid public site visible'; END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.companies SET stripe_test_status='active' WHERE id=c1;
+ EXECUTE 'SET LOCAL ROLE anon';
+ SELECT count(slug) INTO n FROM public.business_public_sites WHERE slug='ci-source-a'; IF n<>1 THEN RAISE EXCEPTION 'Paid published site unavailable'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK test billing gates and publication, no Stripe calls';
+END $integration$;
+ROLLBACK;
+
+-- Separate load scenario: 12,000 temporary rows across the two fictional tenants.
+BEGIN;
+SET LOCAL statement_timeout='20s';
+INSERT INTO public.business_requests(company_id,kind,label)
+SELECT c.id,'other','CI request '||g FROM public.companies c CROSS JOIN generate_series(1,6000) g WHERE c.slug IN ('ci-source-a','ci-source-b');
+ANALYZE public.business_requests;
+DO $load$
+DECLARE c1 uuid:='20000000-0000-4000-8000-000000000001'; c2 uuid:='20000000-0000-4000-8000-000000000002'; ids uuid[]:='{}'; batch uuid[]; off integer:=0; n integer;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(*) INTO n FROM public.business_requests WHERE company_id=c1;
+ IF n<>6001 THEN RAISE EXCEPTION 'Unexpected own load rows %',n; END IF;
+ IF (SELECT count(*) FROM public.business_requests WHERE company_id=c2)<>0 THEN RAISE EXCEPTION 'Load tenant isolation failure'; END IF;
+ LOOP
+  SELECT array_agg(id) INTO batch FROM (SELECT id FROM public.business_requests WHERE company_id=c1 ORDER BY id LIMIT 300 OFFSET off) p;
+  EXIT WHEN batch IS NULL;
+  ids:=ids||batch; off:=off+cardinality(batch);
+ END LOOP;
+ IF cardinality(ids)<>6001 OR (SELECT count(DISTINCT id) FROM unnest(ids) id)<>6001 THEN RAISE EXCEPTION 'Load pagination lost or duplicated rows'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK 12,000 extra rows, 6,001 own requests, complete pagination, zero foreign rows';
+END $load$;
+SET LOCAL request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+EXPLAIN (ANALYZE, BUFFERS) SELECT id,label,status,created_at,starts_at FROM public.business_requests WHERE company_id='20000000-0000-4000-8000-000000000001' ORDER BY id LIMIT 300 OFFSET 5700;
+RESET ROLE;
+ROLLBACK;
