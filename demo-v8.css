@@ -49,6 +49,7 @@ body[data-demo=restaurant] #main{--v8-bg:#f1e7d4;--v8-panel:#fbf4e7;--v8-ink:#29
 body[data-demo=restaurant] #main .v8-hero{grid-template-columns:1fr;text-align:center;justify-items:center}
 body[data-demo=restaurant] #main .v8-hero h1,body[data-demo=restaurant] #main .v8-hero p{margin-left:auto;margin-right:auto;font-family:Georgia,serif}
 body[data-demo=restaurant] #main .v8-art{max-width:350px;border-radius:50%;background:#26372e}
+body[data-demo=restaurant] #main .v8-art figcaption{color:#fbf4e7;opacity:1}
 body[data-demo=restaurant] #main .menu-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 body[data-demo=restaurant] #main .dish{flex-direction:row;border-radius:0;background:transparent;border-width:0 0 1px}
 body[data-demo=rental] #main{--v8-bg:#edf3fa;--v8-panel:#fff;--v8-ink:#22364e;--v8-accent:#315b9b;--v8-line:#cbd9eb}
