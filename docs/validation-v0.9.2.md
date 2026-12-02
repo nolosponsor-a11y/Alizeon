@@ -73,3 +73,9 @@ Référence : [workflow complet réussi](https://github.com/nolosponsor-a11y/Ali
 - [ ] Dans l'administration Business, rechercher une entreprise, ouvrir sa fiche, revenir à la liste et vérifier la conservation de la recherche. Tester « Voir plus » si plus de 40 entreprises fictives sont disponibles dans un environnement isolé.
 - [ ] Basculer entre deux entreprises fictives de formules différentes ; vérifier que les demandes et les références ne se mélangent pas.
 - [ ] Vérifier qu'une navigation interrompue par une erreur réseau ne conserve pas l'affichage d'une rubrique précédente et ne provoque aucune écriture.
+
+## J. Confirmation des écritures
+- [ ] Créer et modifier des fiches fictives Studio/Business, puis confirmer leur présence après actualisation.
+- [ ] Vérifier qu'une fiche ouverte avant un changement de formule ou métier est refusée et qu'une nouvelle ouverture présente les champs adaptés.
+- [ ] En cas d'écriture non confirmée, reconnecter le bon compte, vérifier la fiche ou la demande avant toute nouvelle saisie. Ne pas provoquer volontairement une coupure pendant une opération réelle ou un paiement.
+- [ ] Tester les réponses aux demandes de modification, les mises à jour d'accès et les invitations avec des comptes fictifs ; vérifier l'état avant un éventuel renvoi.
