@@ -19,5 +19,7 @@ function fixture({activation=false}={}){
  f=fixture();await f.shell.init();f.failLoad();await f.shell.run(async()=>{});assert.match(f.el('auth-status').textContent,/Enregistrement effectué/);console.log('OK committed mutation reload failure warns against duplicate');
  f=fixture();await f.shell.init();await f.shell.run(async()=>f.events.auth('SIGNED_OUT',null));assert.equal(f.shell.active(),false);assert.equal(f.stats().loads,1);console.log('OK sign-out during mutation prevents reload');
  f=fixture({activation:true});await f.shell.init();assert.equal(f.el('activation-form').hidden,false);f.setUser(f.B);f.el('activation-password').value=f.el('activation-confirm').value='fixture-password-only';await f.events['activation-form:submit']({preventDefault(){}});assert.equal(f.stats().updated,0);assert.equal(f.el('activation-form').hidden,true);console.log('OK activation cannot update a replacement account');
- console.log('9 workspace session scenario groups passed');
+ f=fixture();await f.shell.init();await f.shell.run(async()=>{const e=Error('uncertain');e.uncertainWrite=true;throw e;});assert.equal(f.shell.active(),false);assert.match(f.el('auth-status').textContent,/Résultat de l’écriture non confirmé/);console.log('OK uncertain write requires verification before retry');
+ f=fixture();await f.shell.init();await f.shell.run(async(u,valid)=>{assert.equal(valid(),true);f.events.auth('SIGNED_OUT',null);assert.equal(valid(),false);});assert.equal(f.shell.active(),false);console.log('OK mutation validity guard after sign-out');
+ console.log('11 workspace session scenario groups passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

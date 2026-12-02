@@ -133,12 +133,12 @@ function openEdit(k,id=''){
 async function mutation(fn,success,form=false){
  if(busy||!user||!data)return;const token=epoch;setBusy(true);let committed=false;
  try{try{const u=await authorize();if(!user||u.id!==user.id)throw Error('Session modifiée.');}catch(e){if(token===epoch)lock('Accès non confirmé. Reconnectez-vous.',true);return;}if(token!==epoch)return;await fn();committed=true;if(token!==epoch)return;if(dialog.open)dialog.close();edit=null;await load();if(token===epoch){render();status(success);}}
- catch(e){if(token!==epoch)return;if(committed){lock('Écriture enregistrée, mais actualisation impossible. Reconnectez-vous pour vérifier. ',true);}else if(form&&$('live-form-error'))$('live-form-error').textContent=err(e);else status(err(e),true);}
+ catch(e){if(token!==epoch)return;if(e?.uncertainWrite){lock('Résultat de l’écriture non confirmé. Reconnectez-vous et vérifiez la fiche avant de réessayer.',true);}else if(committed){lock('Écriture enregistrée, mais actualisation impossible. Reconnectez-vous pour vérifier. ',true);}else if(form&&$('live-form-error'))$('live-form-error').textContent=err(e);else status(err(e),true);}
  finally{if(token===epoch)setBusy(false);}
 }
 async function save(k,id,raw){
  const x=M.payload(k,raw);
- if(k==='clients'){result(await sb.rpc('studio_save_client',{p_id:id||null,p_name:x.name,p_sector:x.sector,p_contact:x.contact,p_email:x.email,p_status:x.status,p_notes:x.notes}));return;}
+ if(k==='clients'){await globalThis.AB.writeResult(()=>sb.rpc('studio_save_client',{p_id:id||null,p_name:x.name,p_sector:x.sector,p_contact:x.contact,p_email:x.email,p_status:x.status,p_notes:x.notes}));return;}
  if(k==='subscriptions'){
   const old=id?rec(k,id):null;if(old&&old.company_id!==x.company_id)throw Error('Le client d’un abonnement existant ne peut pas être modifié.');
   if(x.status==='Actif'&&client(x.company_id)?.status!=='Actif')throw Error('Le client doit être actif.');
@@ -147,16 +147,16 @@ async function save(k,id,raw){
  if(k==='finance'&&id&&rec(k,id)?.subscription_id)throw Error('Écriture liée non modifiable.');
  if(k==='prospects'&&id&&rec(k,id)?.status==='Converti')throw Error('Prospect déjà converti.');
  const table=sb.from(M.table[k]);
- if(id){const r=result(await table.update(x).eq(M.primary(k),id).select(M.primary(k)).single());if(!r)throw Error('Fiche introuvable.');}
- else result(await table.insert(x).select(M.primary(k)).single());
+ if(id){const r=await globalThis.AB.writeResult(()=>table.update(x).eq(M.primary(k),id).select(M.primary(k)).single());if(!r)throw Error('Fiche introuvable.');}
+ else await globalThis.AB.writeResult(()=>table.insert(x).select(M.primary(k)).single());
 }
 async function logout(){lock('Vous êtes déconnecté.');try{const r=await sb.auth.signOut({scope:'local'});if(r.error)status('Session masquée ; déconnexion distante non confirmée. Réessayez en ligne.',true,'login-status');}catch{status('Session masquée ; déconnexion non confirmée.',true,'login-status');}}
 function preview(id){const x=rec('documents',id);if(!x)return;edit=null;dc.innerHTML='<div class="dialog-top"><h2>Préparation interne</h2>'+btn('Fermer','close')+'</div><pre class="doc-preview">'+esc(['ALIZÉON STUDIO — DOCUMENT DE TRAVAIL',x.kind+' · '+x.label,cname(x.company_id),day(x.document_date),x.amount_cents==null?'Montant non précisé':money(x.amount_cents),x.status,'',x.notes,'','Non émis. Sans valeur de facture officielle.'].join('\n'))+'</pre><div class="form-actions">'+btn('Télécharger le brouillon PDF','download-draft',id,true)+'</div>';dialog.showModal();}
 function act(e){const b=e.target.closest('button[data-action]');if(!b||busy||!data)return;const {action,id}=b.dataset;if(action==='more-rows'){visibleLimit+=40;render();return;}
  if(action==='go')go(id);else if(action==='add-prospect')openEdit('prospects');else if(action==='add')openEdit(tab);else if(action==='edit')openEdit(tab,id);else if(action==='close'){dialog.close();edit=null;}
- else if(action==='convert'&&window.confirm('Convertir ce prospect en véritable client ?'))mutation(async()=>result(await sb.rpc('studio_convert_prospect',{p_id:id})),'Client créé.');
- else if(action==='charge'){const x=rec('subscriptions',id);if(x&&window.confirm('Confirmez-vous avoir réellement reçu '+money(M.plans[x.plan])+' hors Alizéon pour l’échéance du '+day(x.next_due)+' ? Aucun débit ne sera effectué.'))mutation(async()=>result(await sb.rpc('studio_record_subscription',{p_id:id,p_expected_due:x.next_due})),'Paiement reçu enregistré et échéance avancée.');}
- else if(action==='complete'||action==='resolve'){const k=action==='complete'?'planning':'support';mutation(async()=>result(await sb.from(M.table[k]).update({status:action==='complete'?'Terminé':'Résolu'}).eq('id',id).select('id').single()),'Statut enregistré.');}
+ else if(action==='convert'&&window.confirm('Convertir ce prospect en véritable client ?'))mutation(()=>globalThis.AB.writeResult(()=>sb.rpc('studio_convert_prospect',{p_id:id})),'Client créé.');
+ else if(action==='charge'){const x=rec('subscriptions',id);if(x&&window.confirm('Confirmez-vous avoir réellement reçu '+money(M.plans[x.plan])+' hors Alizéon pour l’échéance du '+day(x.next_due)+' ? Aucun débit ne sera effectué.'))mutation(()=>globalThis.AB.writeResult(()=>sb.rpc('studio_record_subscription',{p_id:id,p_expected_due:x.next_due})),'Paiement reçu enregistré et échéance avancée.');}
+ else if(action==='complete'||action==='resolve'){const k=action==='complete'?'planning':'support';mutation(()=>globalThis.AB.writeResult(()=>sb.from(M.table[k]).update({status:action==='complete'?'Terminé':'Résolu'}).eq('id',id).select('id').single()),'Statut enregistré.');}
  else if(action==='preview')preview(id);else if(action==='download-draft'){const x=rec('documents',id);if(!x)return;try{const pdf=globalThis.AlizeonTools.draftPDF({kind:x.kind,label:x.label,company:cname(x.company_id),date:day(x.document_date),status:x.status,amount:x.amount_cents==null?'Non précisé':money(x.amount_cents),notes:x.notes});const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download='alizeon-brouillon-'+x.id+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){status(err(e),true);}}else if(action==='export-data')exportData();else if(action==='logout')logout();
 }
 $('login-reset')?.addEventListener('click',async()=>{if(busy||!sb)return;const email=$('login-email').value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status('Saisissez votre adresse e-mail.',true,'login-status');return;}setBusy(true);try{const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://alizeon.pages.dev/business.html?activation=1'});if(r.error)throw r.error;status('Si un compte existe, un lien de réinitialisation vous sera envoyé. Revenez ensuite dans Studio.',false,'login-status');}catch{status('Envoi non confirmé. Réessayez plus tard.',true,'login-status');}finally{setBusy(false);}});
