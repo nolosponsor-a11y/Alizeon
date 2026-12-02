@@ -31,9 +31,7 @@ async function authorize(){
  if(!admin||admin.user_id!==u.id)throw Error('Ce compte n’a pas accès à Alizéon Studio.');
  return u;
 }
-async function readAll(k){
- const rows=[];for(let start=0;;start+=500){const batch=result(await sb.from(M.table[k]).select('*').order(M.primary(k)).range(start,start+499));if(!Array.isArray(batch))throw Error('Réponse de la base invalide.');rows.push(...batch);if(batch.length<500)return rows;}
-}
+async function readAll(k){return globalThis.AB.all(sb,M.table[k],M.primary(k));}
 async function load(){
  const token=epoch,u=await authorize();if(token!==epoch)throw Error('Session interrompue.');
  if(user&&user.id!==u.id)throw Error('Session modifiée.');

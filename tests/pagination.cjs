@@ -34,6 +34,9 @@ async function runPagination(source,A,log){
  mock=make(list);await all(mock.sb,'business_contacts','id','a','id,company_id');A.ok(mock.calls.every(x=>x.columns==='id,company_id'));ok('Pagination : projection des colonnes conservée');
  mock=make(list);await all(mock.sb,'business_contacts','id',null,'company_id');A.deepEqual(mock.calls.map(x=>x.start),[0,300,600]);ok('Pagination : repli offset si clé non projetée');
  mock=make(members);out=await all(mock.sb,'studio_clients','company_id');A.equal(out.length,601);A.deepEqual(mock.calls.map(x=>x.start),[0,0,0]);ok('Pagination : clé primaire company_id');
+ const duplicate={from(){return {select(){return this},order(){return this},range:async()=>({data:[{id:'a'},{id:'a'}]})}}};await A.rejects(all(duplicate,'business_contacts'),/Pagination incohérente/);ok('Pagination : doublon dans une page refusé');
+ const backwards={from(){return {select(){return this},order(){return this},range:async()=>({data:[{id:'b'},{id:'a'}]})}}};await A.rejects(all(backwards,'business_contacts'),/Pagination incohérente/);ok('Pagination : ordre incohérent refusé');
+ mock=make([{id:1}]);out=await all(mock.sb,'studio_settings');A.deepEqual(out,[{id:1}]);ok('Pagination : paramètres Studio numériques');
  return n;
 }
 if(require.main===module)runPagination(fs.readFileSync(path.resolve(__dirname,'..','business-common.js'),'utf8'),assert,console.log).then(n=>console.log(n+' tests pagination réussis')).catch(e=>{console.error(e);process.exitCode=1});
