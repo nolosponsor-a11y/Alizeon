@@ -3,7 +3,7 @@
 const A=globalThis.AB,M=globalThis.ABModel,{$,esc,result,btn,heading,tag,kpi,empty,panel,card,info,field,form,money,date,localTime,toLocal,today}=A;
 const content=$('work-content'),nav=$('work-nav'),dialog=$('work-dialog'),dc=$('work-dialog-content'),picker=$('company-picker');
 const params=new URLSearchParams(location.search),activation=params.get('activation')==='1',adminView=params.get('space')==='admin'&&!activation;
-let sb,shell,companies=[],members=[],admin=false,current=null,role=null,data={},tab='home',editing=null,search='',accountId=null,visibleLimit=40;
+let sb,shell,companies=[],members=[],admin=false,current=null,role=null,data={},tab='home',editing=null,search='',accountId=null,visibleLimit=40,requestOffset=0,requestTotal=0;
 const basic=()=>current?.business_plan==='Essentiel';
 const label=k=>k==='requests'&&basic()?'Messages du site':M.label(current.sector,k);
 const statusName=x=>M.statuses[x]||x;
@@ -13,7 +13,12 @@ const canWrite=()=>!locked()&&M.canWrite(role);
 const allowed=k=>locked()?k==='home':M.allowed(current.business_plan,k);
 const rows=k=>data[k]||[];
 const nameOf=(k,id)=>rows(k).find(x=>x.id===id)?.name||'—';
-function clear(){companies=[];members=[];current=null;data={};role=null;admin=false;editing=null;tab='home';search='';visibleLimit=40;accountId=null;}
+function clear(){companies=[];members=[];current=null;data={};role=null;admin=false;editing=null;tab='home';search='';visibleLimit=40;requestOffset=0;requestTotal=0;accountId=null;}
+async function requestPage(cid,offset){
+ const page=result(await sb.rpc('business_requests_page',{p_company:cid,p_search:search,p_offset:offset}));
+ if(!page||!Array.isArray(page.rows)||page.rows.length>40||!Number.isSafeInteger(page.total)||page.total<0||page.rows.some(x=>x.company_id!==cid))throw Error('Pagination des demandes invalide.');
+ return page;
+}
 async function load(u,valid){
  const [cs,ms,isAdmin]=await Promise.all([A.all(sb,'companies'),A.all(sb,'company_members','user_id'),A.isAdmin(sb,u)]);
  if(adminView&&!isAdmin)throw Error('Administrateur Alizéon requis.');
@@ -26,9 +31,13 @@ async function load(u,valid){
  const first=!accountId,blockedNow=!isAdmin&&testBlocked(c);
  let nextTab=first?(params.get('tab')||globalThis.AlizeonUX?.read('business-tab:'+u.id+':'+c.id)||'home'):tab;
  if(blockedNow||!M.allowed(c.business_plan,nextTab)||nextTab==='ledger'&&r==='staff')nextTab='home';
- const pairs=await Promise.all(M.loadPlan(c.business_plan,r,nextTab,blockedNow).map(async({key,table,columns})=>[key,key==='publicSite'?result(await sb.from(table).select(columns).eq('company_id',c.id)):await A.all(sb,table,'id',c.id,columns)]));
+ let offset=nextTab==='requests'?requestOffset:0;
+ const pairs=await Promise.all(M.loadPlan(c.business_plan,r,nextTab,blockedNow).map(async({key,table,columns})=>[key,key==='requests'&&nextTab==='requests'?await requestPage(c.id,offset):key==='publicSite'?result(await sb.from(table).select(columns).eq('company_id',c.id)):await A.all(sb,table,'id',c.id,columns)]));
  if(!valid())return;
- accountId=u.id;companies=eligible;members=ms;admin=isAdmin;current=c;role=r;tab=nextTab;data=Object.fromEntries(pairs);
+ const pagePair=nextTab==='requests'?pairs.find(x=>x[0]==='requests'):null;
+ let total=0;if(pagePair){if(offset>=pagePair[1].total&&offset>0){offset=Math.max(0,Math.floor((pagePair[1].total-1)/40)*40);pagePair[1]=await requestPage(c.id,offset);}total=pagePair[1].total;pagePair[1]=pagePair[1].rows;}
+ if(!valid())return;
+ accountId=u.id;companies=eligible;members=ms;admin=isAdmin;current=c;role=r;tab=nextTab;data=Object.fromEntries(pairs);requestOffset=offset;requestTotal=total;
  if(c.business_plan==='Essentiel'&&data.requests)data.requests=data.requests.filter(x=>x.kind==='other'&&x.details?.source==='public_site'&&!x.starts_at&&!x.ends_at&&x.amount_cents==null&&!x.contact_id&&!x.catalog_id&&!x.resource_id);
  globalThis.AlizeonUX?.write((adminView?'preview-company:':'business-company:')+u.id,c.id);globalThis.AlizeonUX?.write('business-tab:'+u.id+':'+c.id,tab);
  if(first&&params.has('tab')){params.delete('tab');const currentUrl=new URL(location.href);currentUrl.searchParams.delete('tab');history.replaceState(null,'',currentUrl.href);}
@@ -61,10 +70,10 @@ function record(k,x,readOnly=false){
  return card(title,body,actions);
 }
 function list(k){
- const source=k==='planning'?'requests':k;
- let list=rows(source).filter(x=>!search||Object.values(x).map(v=>typeof v==='object'?JSON.stringify(v):v).join(' ').toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr')));
- if(k==='planning')list=list.filter(x=>x.starts_at&&!['rejected','cancelled','completed'].includes(x.status)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));else list=list.slice().sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
- const total=list.length;list=list.slice(0,visibleLimit);return heading(label(k),k==='planning'?'Dates planifiées à La Réunion. Les demandes ne sont jamais confirmées automatiquement.':k==='ledger'?'Saisies manuelles uniquement : aucune transaction bancaire.':'Ajoutez et mettez à jour les fiches de votre entreprise.',canWrite()&&k!=='planning'&&!(k==='requests'&&basic())?btn('Ajouter','add','',true):'')+'<div class="toolbar"><label>Rechercher<input id="work-search" type="search" value="'+esc(search)+'"></label></div><div class="work-list">'+(list.map(x=>record(source,x,k==='planning')).join('')||empty('Aucune fiche pour cette sélection.'))+'</div>'+(total>list.length?'<div class="work-actions">'+btn('Voir plus ('+(total-list.length)+' restantes)','more-rows')+'</div>':'');
+ const source=k==='planning'?'requests':k,paged=k==='requests';
+ let list=paged?rows(source).slice():rows(source).filter(x=>!search||Object.values(x).map(v=>typeof v==='object'?JSON.stringify(v):v).join(' ').toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr')));
+ if(k==='planning')list=list.filter(x=>x.starts_at&&!['rejected','cancelled','completed'].includes(x.status)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));else if(!paged)list=list.slice().sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
+ const total=paged?requestTotal:list.length;if(!paged)list=list.slice(0,visibleLimit);const searchbar=paged?'<form id="request-search-form" class="toolbar"><label>Rechercher<input id="work-search" name="query" type="search" maxlength="200" value="'+esc(search)+'"></label><button type="submit" class="secondary">Rechercher</button><span class="help">'+total+' résultat(s)</span></form>':'<div class="toolbar"><label>Rechercher<input id="work-search" type="search" value="'+esc(search)+'"></label></div>';const pages=paged&&total>0?'<div class="work-actions">'+(requestOffset>0?btn('Précédent','request-prev'):'')+info((requestOffset+1)+'–'+(requestOffset+list.length)+' / '+total)+(requestOffset+list.length<total?btn('Suivant','request-next'):'')+'</div>':'';return heading(label(k),k==='planning'?'Dates planifiées à La Réunion. Les demandes ne sont jamais confirmées automatiquement.':k==='ledger'?'Saisies manuelles uniquement : aucune transaction bancaire.':'Ajoutez et mettez à jour les fiches de votre entreprise.',canWrite()&&k!=='planning'&&!(k==='requests'&&basic())?btn('Ajouter','add','',true):'')+searchbar+'<div class="work-list">'+(list.map(x=>record(source,x,k==='planning')).join('')||empty('Aucune fiche pour cette sélection.'))+'</div>'+(paged?pages:total>list.length?'<div class="work-actions">'+btn('Voir plus ('+(total-list.length)+' restantes)','more-rows')+'</div>':'');
 }
 const opts=(keys)=>keys.map(k=>[k,statusName(k)]);
 function fields(k,x){
@@ -85,7 +94,7 @@ function fields(k,x){
 }
 function sitePage(){const p=rows('publicSite')[0],link='entreprise.html?site='+encodeURIComponent(current.slug);
  return heading('Mon site public','Votre site est conçu, modifié et publié par Alizéon. Vous gardez la main sur votre activité.')+panel('État du site',info(p?.published?'Publié · dernière mise à jour '+localTime(p.updated_at):'En préparation / non publié')+(p?.published?'<a class="primary" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Ouvrir mon site ↗</a>':'')+info('Votre catalogue interne peut être mis à jour dans votre espace. Alizéon vérifie et publie les modifications sur le site.'))+panel('Demandes de modification',info('Vous pouvez demander une modification à Alizéon. Aucun changement n’est publié automatiquement.')+(rows('changes').some(x=>x.status==='pending')?info('Une demande est déjà en attente de traitement.'):(!admin&&['owner','manager'].includes(role)?form(field('message','Votre demande','','textarea',{wide:true,extra:'minlength="5" maxlength="1500"'}),'site-change','Envoyer à Alizéon'):'') )+(rows('changes').length?'<div class="work-list">'+rows('changes').slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(x=>card(x.status==='pending'?'En attente':'Traitée',info(x.message)+(x.response?info('Alizéon : '+x.response):''))).join('')+'</div>':empty('Aucune demande de modification.')));}
-function go(k){if(!allowed(k)||k==='ledger'&&role==='staff'||shell.busy()||k===tab)return;tab=k;search='';visibleLimit=40;content.replaceChildren();shell.run(async()=>{},'Rubrique chargée.',true,false,false);window.scrollTo(0,0);}
+function go(k){if(!allowed(k)||k==='ledger'&&role==='staff'||shell.busy()||k===tab)return;tab=k;search='';visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Rubrique chargée.',true,false,false);window.scrollTo(0,0);}
 function open(k,id=''){if(!allowed(k)||!canWrite()||!M.tables[k]||k==='requests'&&basic()&&!id)return;const x=id?rows(k).find(r=>r.id===id):{};if(!x)return;editing={k,id};dc.innerHTML='<div class="dialog-top"><h2>'+esc(id?'Modifier':'Ajouter')+'</h2>'+btn('Fermer','close')+'</div>'+form(fields(k,x));dialog.showModal();}
 async function checkWrite(u,cid,k,valid){
  const c=result(await sb.from('companies').select('id,status,business_plan,sector,stripe_test_managed,stripe_test_status,stripe_test_paid,stripe_test_plan,stripe_test_period_end').eq('id',cid).maybeSingle());
@@ -108,13 +117,13 @@ async function save(k,id,raw,u,valid){
  if(id)await A.updateVersioned(q.update(p).eq('id',id).eq('company_id',cid),old);
  else await A.writeResult(()=>q.insert({...p,company_id:cid}).select('id').single());
 }
-function act(e){const b=e.target.closest('button[data-action]');if(!b||shell.busy()||!current)return;const {action,id}=b.dataset;if(action==='more-rows'){visibleLimit+=40;render();return;}if(action==='go')go(id);if(action==='add')open(tab);if(action==='edit')open(tab,id);if(action==='close'){dialog.close();editing=null;}
+function act(e){const b=e.target.closest('button[data-action]');if(!b||shell.busy()||!current)return;const {action,id}=b.dataset;if(action==='more-rows'){visibleLimit+=40;render();return;}if(tab==='requests'&&['request-prev','request-next'].includes(action)){requestOffset=Math.max(0,requestOffset+(action==='request-next'?40:-40));shell.run(async()=>{},'Page chargée.',true,false,false);return;}if(action==='go')go(id);if(action==='add')open(tab);if(action==='edit')open(tab,id);if(action==='close'){dialog.close();editing=null;}
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)go(b.dataset.tab);});
-picker.addEventListener('change',()=>{if(shell.busy()||!shell.active())return;const c=companies.find(c=>c.id===picker.value);if(!c)return;current=c;data={};tab=globalThis.AlizeonUX?.read('business-tab:'+accountId+':'+c.id)||'home';search='';visibleLimit=40;content.replaceChildren();shell.run(async()=>{},'Entreprise chargée.',true,false,false);});
+picker.addEventListener('change',()=>{if(shell.busy()||!shell.active())return;const c=companies.find(c=>c.id===picker.value);if(!c)return;current=c;data={};tab=globalThis.AlizeonUX?.read('business-tab:'+accountId+':'+c.id)||'home';search='';visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Entreprise chargée.',true,false,false);});
 content.addEventListener('click',act);dc.addEventListener('click',act);
-content.addEventListener('input',e=>{if(e.target.id==='work-search'&&!shell.busy()){search=e.target.value;visibleLimit=40;render();$('work-search')?.focus();}});
+content.addEventListener('input',e=>{if(e.target.id==='work-search'&&tab!=='requests'&&!shell.busy()){search=e.target.value;visibleLimit=40;render();$('work-search')?.focus();}});
 dc.addEventListener('submit',e=>{e.preventDefault();if(!editing||e.target.id!=='work-form'||shell.busy()||!canWrite())return;const {k,id}=editing,raw=Object.fromEntries(new FormData(e.target));shell.run((u,valid)=>save(k,id,raw,u,valid),'Fiche sauvegardée.',true,true);});
-content.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='site-change'||shell.busy()||admin||!['owner','manager'].includes(role))return;const message=String(new FormData(e.target).get('message')||'').trim();if(message.length<5||message.length>1500){A.status('Votre demande doit contenir 5 à 1500 caractères.',true);return;}shell.run(async (u,valid)=>{const cid=current.id;await checkWrite(u,cid,'site',valid);await A.writeResult(()=>sb.from('business_site_change_requests').insert({company_id:cid,message}));},'Demande envoyée à Alizéon.');});
+content.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='request-search-form'&&tab==='requests'&&!shell.busy()){search=String(new FormData(e.target).get('query')||'').trim();requestOffset=0;shell.run(async()=>{},'Recherche terminée.',true,false,false);return;}if(e.target.id!=='site-change'||shell.busy()||admin||!['owner','manager'].includes(role))return;const message=String(new FormData(e.target).get('message')||'').trim();if(message.length<5||message.length>1500){A.status('Votre demande doit contenir 5 à 1500 caractères.',true);return;}shell.run(async (u,valid)=>{const cid=current.id;await checkWrite(u,cid,'site',valid);await A.writeResult(()=>sb.from('business_site_change_requests').insert({company_id:cid,message}));},'Demande envoyée à Alizéon.');});
 try{sb=A.client(adminView?'alizeon-studio-live-auth-v1':'alizeon-business-auth-v1',activation);shell=A.createShell(sb,load,render,clear,activation);if(adminView){const back=document.createElement('a');back.className='mini';back.textContent='← Retour à la fiche entreprise';back.href='business-admin.html?company='+encodeURIComponent(params.get('company')||'');document.querySelector('.side-bottom')?.prepend(back);}shell.init();}catch(e){A.status(e.message,true,'auth-status');$('auth-form').querySelector('button').disabled=true;}
 })();

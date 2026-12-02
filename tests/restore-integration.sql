@@ -126,6 +126,10 @@ BEGIN
  END LOOP;
  IF ids IS DISTINCT FROM cursor_ids THEN RAISE EXCEPTION 'Keyset pagination differs from offset pagination'; END IF;
  RAISE NOTICE 'OK keyset and offset pagination identical over 6,001 rows';
+ IF (public.business_requests_page(c1,'',0)->>'total')::integer<>6001 OR jsonb_array_length(public.business_requests_page(c1,'',0)->'rows')<>40 OR jsonb_array_length(public.business_requests_page(c1,'',6000)->'rows')<>1 THEN RAISE EXCEPTION 'Server page count mismatch'; END IF;
+ IF (public.business_requests_page(c2,'',0)->>'total')::integer<>0 THEN RAISE EXCEPTION 'Foreign server page visible'; END IF;
+ IF (public.business_requests_page(c1,'CI request 5999',0)->>'total')::integer<>1 THEN RAISE EXCEPTION 'Server search mismatch'; END IF;
+ RAISE NOTICE 'OK server request pages, complete search and tenant isolation';
  EXECUTE 'RESET ROLE';
  RAISE NOTICE 'OK 12,000 extra rows, 6,001 own requests, complete pagination, zero foreign rows';
 END $load$;
