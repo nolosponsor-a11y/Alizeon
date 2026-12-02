@@ -9,6 +9,16 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
 END $bootstrap$;
+-- Mirror the platform's public-table RLS default only in the CI databases.
+CREATE FUNCTION public.rls_auto_enable() RETURNS event_trigger LANGUAGE plpgsql SET search_path='pg_catalog' AS $rls$
+DECLARE cmd record; tbl name;
+BEGIN
+ FOR cmd IN SELECT * FROM pg_event_trigger_ddl_commands() WHERE schema_name='public' AND object_type IN ('table','partitioned table') LOOP
+  SELECT relname INTO tbl FROM pg_class WHERE oid=cmd.objid;
+  EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY',cmd.schema_name,tbl);
+ END LOOP;
+END $rls$;
+CREATE EVENT TRIGGER alizeon_ci_rls_default ON ddl_command_end WHEN TAG IN ('CREATE TABLE','CREATE TABLE AS','SELECT INTO') EXECUTE FUNCTION public.rls_auto_enable();
 CREATE SCHEMA extensions;
 CREATE SCHEMA auth;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
