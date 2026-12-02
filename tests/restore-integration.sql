@@ -63,9 +63,9 @@ BEGIN
   UPDATE public.companies SET business_plan=plan WHERE id=c1;
   EXECUTE 'SET LOCAL ROLE authenticated';
   SELECT count(*) INTO n FROM public.business_catalog WHERE company_id=c1; IF n<>1 THEN RAISE EXCEPTION 'Catalog missing for %',plan; END IF;
-  SELECT count(*) INTO n FROM public.business_contacts WHERE company_id=c1; IF n<>CASE WHEN plan='Essentiel' THEN 0 ELSE 1 END THEN RAISE EXCEPTION 'Contact gate for %',plan; END IF;
-  SELECT count(*) INTO n FROM public.business_resources WHERE company_id=c1; IF n<>CASE WHEN plan='Premium' THEN 1 ELSE 0 END THEN RAISE EXCEPTION 'Resource gate for %',plan; END IF;
-  SELECT count(*) INTO n FROM public.business_ledger WHERE company_id=c1; IF n<>CASE WHEN plan='Premium' THEN 1 ELSE 0 END THEN RAISE EXCEPTION 'Ledger gate for %',plan; END IF;
+  SELECT count(*) INTO n FROM public.business_contacts WHERE company_id=c1; IF n<>(CASE WHEN plan='Essentiel' THEN 0 ELSE 1 END) THEN RAISE EXCEPTION 'Contact gate for %',plan; END IF;
+  SELECT count(*) INTO n FROM public.business_resources WHERE company_id=c1; IF n<>(CASE WHEN plan='Premium' THEN 1 ELSE 0 END) THEN RAISE EXCEPTION 'Resource gate for %',plan; END IF;
+  SELECT count(*) INTO n FROM public.business_ledger WHERE company_id=c1; IF n<>(CASE WHEN plan='Premium' THEN 1 ELSE 0 END) THEN RAISE EXCEPTION 'Ledger gate for %',plan; END IF;
   EXECUTE 'RESET ROLE';
  END LOOP;
  RAISE NOTICE 'OK Essentiel, Pro and Premium database gates';

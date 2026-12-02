@@ -20,8 +20,17 @@ async function main(){
  try{
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
   const origin='http://127.0.0.1:'+server.address().port;
-  chrome=spawn(executable(),['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','about:blank'],{stdio:'ignore'});
-  const port=await until(()=>{const f=path.join(profile,'DevToolsActivePort');return fs.existsSync(f)&&Number(fs.readFileSync(f,'utf8').split('\n')[0]);},'Chrome debugging port');
+  let port=null,lastError=null;
+  for(let attempt=1;attempt<=2&&!port;attempt++){
+   let stderr='',spawnError=null;
+   chrome=spawn(executable(),['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','about:blank'],{stdio:['ignore','ignore','pipe']});
+   chrome.stderr.on('data',data=>{stderr=(stderr+data.toString()).slice(-4000)});
+   chrome.on('error',e=>{spawnError=e});
+   try{
+    port=await until(()=>{if(spawnError||chrome.exitCode!==null)throw Error('Chrome startup exited: '+(spawnError?.message||chrome.exitCode));const f=path.join(profile,'DevToolsActivePort');return fs.existsSync(f)&&Number(fs.readFileSync(f,'utf8').split('\n')[0]);},'Chrome debugging port',35000);
+   }catch(e){lastError=e;console.error('Chrome startup attempt '+attempt+': '+e.message+'\n'+stderr);chrome.kill();await sleep(300);fs.rmSync(path.join(profile,'DevToolsActivePort'),{force:true});}
+  }
+  if(!port)throw lastError||Error('Chrome startup failed');
   const target=await until(async()=>{const r=await fetch('http://127.0.0.1:'+port+'/json/list');return (await r.json()).find(t=>t.type==='page'&&t.webSocketDebuggerUrl)},'Chrome page');
   ws=new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('WebSocket connection timeout')),10000);ws.addEventListener('open',()=>{clearTimeout(timeout);resolve()},{once:true});ws.addEventListener('error',()=>{clearTimeout(timeout);reject(Error('WebSocket connection failed'))},{once:true});});
