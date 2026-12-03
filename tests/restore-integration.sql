@@ -356,3 +356,46 @@ BEGIN
  RAISE NOTICE 'OK V2 imported draft, publication, restoration and member isolation';
 END $v2$;
 ROLLBACK;
+
+BEGIN;
+DO $modules$
+DECLARE cid uuid:='20000000-0000-4000-8000-000000000001'; other uuid:='20000000-0000-4000-8000-000000000002'; uid uuid:='10000000-0000-4000-8000-000000000002'; n integer; rid uuid; blocked boolean; original jsonb; v bigint;
+BEGIN
+ SELECT business_config INTO original FROM public.companies WHERE id=cid;
+ PERFORM set_config('request.jwt.claim.sub',uid::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ IF (SELECT count(*) FROM public.business_custom_records WHERE company_id=cid)<>1 THEN RAISE EXCEPTION 'Owner cannot see extension'; END IF;
+ INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(cid,'service_history','{"client":"Second fictif","price":12.5,"date":"2026-12-03","type":"B"}') RETURNING id,row_version INTO rid,v;
+ UPDATE public.business_custom_records SET data='{"client":"Second modifié","price":12.5,"date":"2026-12-03","type":"B"}' WHERE id=rid AND row_version=v;
+ GET DIAGNOSTICS n=ROW_COUNT;IF n<>1 THEN RAISE EXCEPTION 'Custom update failed'; END IF;
+ UPDATE public.business_custom_records SET archived=true WHERE id=rid AND row_version=v;
+ GET DIAGNOSTICS n=ROW_COUNT;IF n<>0 THEN RAISE EXCEPTION 'Stale custom write accepted'; END IF;
+ blocked:=false;BEGIN INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(cid,'service_history','{"price":12}'); EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Missing required custom field accepted'; END IF;
+ blocked:=false;BEGIN INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(cid,'service_history','{"client":"X","price":"bad"}'); EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Bad custom type accepted'; END IF;
+ blocked:=false;BEGIN INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(other,'service_history','{"client":"X"}'); EXCEPTION WHEN insufficient_privilege OR raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Foreign custom write accepted'; END IF;
+ IF EXISTS(SELECT 1 FROM public.business_custom_records WHERE company_id=other) THEN RAISE EXCEPTION 'Foreign custom read'; END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.company_members SET role='staff' WHERE company_id=cid AND user_id=uid;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ UPDATE public.business_custom_records SET archived=true WHERE id=rid;GET DIAGNOSTICS n=ROW_COUNT;IF n<>0 THEN RAISE EXCEPTION 'Staff modified custom record';END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.company_members SET role='owner' WHERE company_id=cid AND user_id=uid;
+ UPDATE public.companies SET business_config='{}' WHERE id=cid;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ IF EXISTS(SELECT 1 FROM public.business_custom_records WHERE company_id=cid) THEN RAISE EXCEPTION 'Disabled extension visible'; END IF;
+ EXECUTE 'RESET ROLE';
+ IF (SELECT count(*) FROM public.business_custom_records WHERE company_id=cid)<>2 THEN RAISE EXCEPTION 'Disabled extension lost data'; END IF;
+ UPDATE public.companies SET business_config=original WHERE id=cid;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ IF (SELECT count(*) FROM public.business_custom_records WHERE company_id=cid)<>2 THEN RAISE EXCEPTION 'Restored extension missing data'; END IF;
+ EXECUTE 'RESET ROLE';
+ EXECUTE 'SET LOCAL ROLE anon';blocked:=false;
+ BEGIN PERFORM count(*) FROM public.business_custom_records;EXCEPTION WHEN insufficient_privilege THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Anon accessed extension'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK V2 extension owner CRUD, type validation, version conflicts, staff, tenant isolation, data preservation and anon denial';
+END $modules$;
+ROLLBACK;

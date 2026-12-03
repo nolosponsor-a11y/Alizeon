@@ -27,3 +27,9 @@ function zip(raw,method=0,filename='package.json'){
  for(const bytes of [damaged,zip(JSON.stringify(pkg),0,'../package.json'),zip('x'.repeat(620000),8),Buffer.from('PK')])await assert.rejects(()=>P.readFile(new Blob([bytes]),slug,'alizeon-site'));
  console.log('OK raw JSON, stored and deflate ZIP, CRC, path, size and truncation checks');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const moduleDef={key:'colorations',title:'Historique des colorations',fields:[{key:'client',label:'Client',type:'text',required:true},{key:'amount',label:'Montant',type:'number'},{key:'date',label:'Date',type:'date'},{key:'shade',label:'Nuance',type:'choice',options:['A','B']}]};
+assert.deepEqual(P.recordData(moduleDef,{client:'Fictif',amount:'12.50',date:'2026-12-03',shade:'A'},{historic:'Keep'}),{historic:'Keep',client:'Fictif',amount:12.5,date:'2026-12-03',shade:'A'});
+for(const fields of [{client:''},{client:'F',amount:'abc'},{client:'F',date:'2026-02-30'},{client:'F',shade:'C'}])assert.throws(()=>P.recordData(moduleDef,fields));
+assert.throws(()=>P.modules([moduleDef,moduleDef]));assert.throws(()=>P.modules([{...moduleDef,fields:[{key:'x',label:'X',type:'script'}]}]));
+console.log('OK custom module schema, typed records and historical fields');

@@ -340,8 +340,16 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.equal(await evaluate('document.querySelector("#work-nav button").dataset.tab'),'requests');
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=resources]")===null'),true);
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=requests]").textContent'),'Mes rendez-vous');
+  await click('#work-nav [data-tab=extensions]');await until(()=>visible('[data-action=extension-add]'),'V2 custom module');
+  await click('[data-action=extension-add]');await evaluate('(()=>{const f=document.querySelector("#extension-form");f.elements.custom_client.value="Client fictif";f.elements.custom_teinte.value="Brun";f.elements.custom_date.value="2026-12-03";f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.business_custom_records.length===1'),'V2 custom record');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 extension refreshed');
+  assert.match(await evaluate('document.getElementById("work-content").textContent'),/Client fictif/);
+  await click('[data-action=extension-edit]');await evaluate('(()=>{const f=document.querySelector("#extension-form");f.elements.custom_teinte.value="Châtain";f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.business_custom_records[0].data.teinte==="Châtain"'),'V2 custom record edit');
   await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1');await until(()=>visible('#work-view'),'V2 Essentiel company');
   assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Atelier indépendant');
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=extensions]")===null'),true);
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=ledger]")===null'),true);
   assert.equal(await evaluate('document.querySelector("#work-nav [aria-current=page]").dataset.tab'),'home');
   noErrors('V2 custom package isolation');console.log('OK V2 site sandbox, private preview, forbidden markup and per-company plan-safe customization');count++;
