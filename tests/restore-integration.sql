@@ -318,3 +318,41 @@ BEGIN
  RAISE NOTICE 'OK owner manager staff catalog read/write and tenant isolation';
 END $roles$;
 ROLLBACK;
+
+-- Imported sites: draft privacy, publication, version history and tenant rights.
+BEGIN;
+DO $v2$
+DECLARE cid uuid:='20000000-0000-4000-8000-000000000001'; cv bigint; dv bigint; pv bigint; rev uuid; n integer;
+site jsonb:='{"title":"Site fictif","html":"<h1>Salon</h1>","css":"h1{color:#222}"}';
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ UPDATE public.business_site_settings SET custom_site=site WHERE company_id=cid;
+ SELECT row_version INTO cv FROM public.companies WHERE id=cid;
+ SELECT row_version INTO dv FROM public.business_site_settings WHERE company_id=cid;
+ SELECT row_version INTO pv FROM public.business_public_sites WHERE company_id=cid;
+ IF EXISTS(SELECT 1 FROM public.business_public_sites WHERE company_id=cid AND custom_site IS NOT NULL) THEN RAISE EXCEPTION 'Draft leaked before publication'; END IF;
+ PERFORM public.studio_publish_managed_site_checked(cid,cv,dv,pv);
+ IF NOT EXISTS(SELECT 1 FROM public.business_public_sites WHERE company_id=cid AND custom_site=site) THEN RAISE EXCEPTION 'Import not published'; END IF;
+ UPDATE public.business_site_settings SET custom_site=NULL WHERE company_id=cid;
+ SELECT row_version INTO dv FROM public.business_site_settings WHERE company_id=cid;
+ SELECT row_version INTO pv FROM public.business_public_sites WHERE company_id=cid;
+ SELECT row_version INTO cv FROM public.companies WHERE id=cid;
+ PERFORM public.studio_publish_managed_site_checked(cid,cv,dv,pv);
+ SELECT id INTO rev FROM public.business_site_revisions WHERE company_id=cid AND custom_site=site ORDER BY created_at DESC LIMIT 1;
+ IF rev IS NULL THEN RAISE EXCEPTION 'Imported version missing'; END IF;
+ SELECT row_version INTO dv FROM public.business_site_settings WHERE company_id=cid;
+ PERFORM public.studio_restore_site_draft_checked(cid,rev,dv);
+ IF NOT EXISTS(SELECT 1 FROM public.business_site_settings WHERE company_id=cid AND custom_site=site) THEN RAISE EXCEPTION 'Imported draft not restored'; END IF;
+ IF EXISTS(SELECT 1 FROM public.business_public_sites WHERE company_id=cid AND custom_site IS NOT NULL) THEN RAISE EXCEPTION 'Restoring draft published it'; END IF;
+ UPDATE public.companies SET business_config='{"title":"Salon personnalisé"}' WHERE id=cid;
+ EXECUTE 'RESET ROLE';
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ UPDATE public.companies SET business_config='{}' WHERE id=cid; GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>0 THEN RAISE EXCEPTION 'Tenant edited admin configuration'; END IF;
+ IF EXISTS(SELECT 1 FROM public.business_site_settings WHERE company_id=cid) THEN RAISE EXCEPTION 'Tenant reads draft'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK V2 imported draft, publication, restoration and member isolation';
+END $v2$;
+ROLLBACK;

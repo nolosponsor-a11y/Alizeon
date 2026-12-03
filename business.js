@@ -1,16 +1,19 @@
 'use strict';
 (function(){
+const P=globalThis.AlizeonPackages;
 const A=globalThis.AB,M=globalThis.ABModel,{$,esc,result,btn,heading,tag,kpi,empty,panel,card,info,field,form,money,date,localTime,toLocal,today}=A;
 const content=$('work-content'),nav=$('work-nav'),dialog=$('work-dialog'),dc=$('work-dialog-content'),picker=$('company-picker');
 const params=new URLSearchParams(location.search),activation=params.get('activation')==='1',adminView=params.get('space')==='admin'&&!activation;
 let sb,shell,companies=[],members=[],admin=false,current=null,role=null,data={},tab='home',editing=null,search='',accountId=null,visibleLimit=40,requestOffset=0,requestTotal=0;
 const basic=()=>current?.business_plan==='Essentiel';
-const label=k=>k==='requests'&&basic()?'Messages du site':M.label(current.sector,k);
+const config=()=>P.config(current?.business_config??{});
+const label=k=>config().labels[k]||(k==='requests'&&basic()?'Messages du site':M.label(current.sector,k));
 const statusName=x=>M.statuses[x]||x;
 const testBlocked=c=>!!c?.stripe_test_managed&&!(c.stripe_test_status==='active'&&c.stripe_test_paid&&c.stripe_test_plan===c.business_plan&&Date.parse(c.stripe_test_period_end)>Date.now());
 const locked=()=>!admin&&testBlocked(current);
 const canWrite=()=>!locked()&&M.canWrite(role);
 const allowed=k=>locked()?k==='home':M.allowed(current.business_plan,k);
+const visible=k=>allowed(k)&&!config().hidden.includes(k);
 const rows=k=>data[k]||[];
 const nameOf=(k,id)=>rows(k).find(x=>x.id===id)?.name||'—';
 function clear(){companies=[];members=[];current=null;data={};role=null;admin=false;editing=null;tab='home';search='';visibleLimit=40;requestOffset=0;requestTotal=0;accountId=null;}
@@ -30,7 +33,7 @@ async function load(u,valid){
  if(!valid())return;
  const first=!accountId,blockedNow=!isAdmin&&testBlocked(c);
  let nextTab=first?(params.get('tab')||globalThis.AlizeonUX?.read('business-tab:'+u.id+':'+c.id)||'home'):tab;
- if(blockedNow||!M.allowed(c.business_plan,nextTab)||nextTab==='ledger'&&r==='staff')nextTab='home';
+ if(blockedNow||!M.allowed(c.business_plan,nextTab)||P.config(c.business_config??{}).hidden.includes(nextTab)||nextTab==='ledger'&&r==='staff')nextTab='home';
  let offset=nextTab==='requests'?requestOffset:0;
  const pairs=await Promise.all(M.loadPlan(c.business_plan,r,nextTab,blockedNow).map(async({key,table,columns})=>[key,key==='requests'&&nextTab==='requests'?await requestPage(c.id,offset):key==='publicSite'?result(await sb.from(table).select(columns).eq('company_id',c.id)):await A.all(sb,table,'id',c.id,columns)]));
  if(!valid())return;
@@ -45,13 +48,13 @@ async function load(u,valid){
 }
 function render(){
  if(!current)return;
- document.body.dataset.sector=current.workspace_theme&&current.workspace_theme!=='auto'?(current.workspace_theme==='auto_blue'?'auto':current.workspace_theme):M.sectorTheme(current.sector);$('work-name').textContent=current.name;picker.innerHTML=companies.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===current.id?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+ const cfg=config(),theme=cfg.theme==='auto'?current.workspace_theme:cfg.theme;document.body.dataset.sector=theme&&theme!=='auto'?(theme==='auto_blue'?'auto':theme):M.sectorTheme(current.sector);$('work-name').textContent=cfg.title||current.name;picker.innerHTML=companies.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===current.id?' selected':'')+'>'+esc(c.name)+'</option>').join('');
  $('work-note').textContent=current.sector+' · '+current.business_plan+' · '+(admin?'Vue administrateur Alizéon':A.roles[role])+(canWrite()?'':' · Consultation uniquement')+(current.stripe_test_managed?' · Droits Stripe simulés'+(testBlocked(current)?' (en attente)':' (actifs)'):'')+' · Aucun paiement réel ni réservation automatique.';
- nav.innerHTML=Object.keys(M.labels).filter(k=>allowed(k)&&(k!=='ledger'||role!=='staff')).map(k=>'<button type="button" data-tab="'+k+'"'+(tab===k?' aria-current="page"':'')+'>'+esc(label(k))+'</button>').join('');
+ nav.innerHTML=P.visible(cfg,k=>allowed(k)&&(k!=='ledger'||role!=='staff')).map(k=>'<button type="button" data-tab="'+k+'"'+(tab===k?' aria-current="page"':'')+'>'+esc(label(k))+'</button>').join('');
  content.innerHTML=tab==='home'?dashboard():tab==='site'?sitePage():list(tab);if(!locked()&&!adminView&&!admin&&tab==='home'){const n=document.createElement('a');n.className='secondary';n.href='notifications.html?space=business&company='+encodeURIComponent(current.id);n.textContent='Notifications ↗';content.querySelector('.heading')?.append(n);}
 }
 function dashboard(){if(locked())return heading('Accès de test en attente','Cette entreprise utilise la simulation de droits Stripe.')+panel('Abonnement requis',info('Les données sont conservées. Les modules et le site public restent inaccessibles tant que l’abonnement de test n’est pas payé et actif.')+(role==='owner'?'<a class="primary" href="company-billing.html?company='+encodeURIComponent(current.id)+'&space=business">Ouvrir la facturation test ↗</a>':info('Contactez le dirigeant de votre entreprise.'))+info('Après le paiement, revenez ici et cliquez sur Actualiser. Aucun paiement réel.'));const s=M.stats(data),tiles=[kpi('Prestations',rows('catalog').filter(x=>x.active).length)];if(allowed('requests'))tiles.push(kpi(basic()?'Messages à traiter':'Demandes à traiter',s.pending));if(!basic())tiles.push(kpi('Confirmées',s.confirmed),kpi('Clients',s.contacts));if(allowed('resources'))tiles.push(kpi('Ressources',s.resources));if(allowed('ledger')&&role!=='staff')tiles.push(kpi('Solde manuel',money(s.net)));
- return heading('Vue générale','Votre espace métier. Les données sont sauvegardées dans Supabase.')+'<div class="kpis">'+tiles.join('')+'</div><div class="split">'+panel('Votre formule',info(current.business_plan+' — les modules sont activés par Alizéon Studio.')+((role==='owner'||admin)?'<a class="mini" href="company-billing.html?company='+encodeURIComponent(current.id)+(adminView?'&space=admin':'&space=business')+'">Abonnement et facturation test ↗</a>':'')+Object.keys(M.labels).filter(k=>!allowed(k)).map(k=>info(M.labels[k]+' : formule supérieure')).join(''))+panel('Votre site public',info(rows('publicSite')[0]?.published?'Publié':'Non publié')+btn('Consulter mon site','go','site',true))+(allowed('requests')?panel('Dernières demandes',(rows('requests').slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,4).map(x=>info(x.label+' · '+statusName(x.status))).join('')||empty('Aucune demande'))+btn('Ouvrir les demandes','go','requests')):'')+'</div>';}
+ return heading(label('home'),config().intro||'Votre espace métier. Les données sont sauvegardées dans Supabase.')+'<div class="kpis">'+tiles.join('')+'</div><div class="split">'+panel('Votre formule',info(current.business_plan+' — les modules sont activés par Alizéon Studio.')+((role==='owner'||admin)?'<a class="mini" href="company-billing.html?company='+encodeURIComponent(current.id)+(adminView?'&space=admin':'&space=business')+'">Abonnement et facturation test ↗</a>':'')+Object.keys(M.labels).filter(k=>!allowed(k)).map(k=>info(M.labels[k]+' : formule supérieure')).join(''))+panel('Votre site public',info(rows('publicSite')[0]?.published?'Publié':'Non publié')+btn('Consulter mon site','go','site',true))+(visible('requests')?panel('Dernières demandes',(rows('requests').slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,4).map(x=>info(x.label+' · '+statusName(x.status))).join('')||empty('Aucune demande'))+btn('Ouvrir les demandes','go','requests')):'')+'</div>';}
 function record(k,x,readOnly=false){
  let title=x.name||x.label||statusName(x.kind),body='',actions=canWrite()&&!readOnly?btn('Modifier','edit',x.id):'';
  if(k==='requests'){
@@ -94,8 +97,8 @@ function fields(k,x){
 }
 function sitePage(){const p=rows('publicSite')[0],link='entreprise.html?site='+encodeURIComponent(current.slug);
  return heading('Mon site public','Votre site est conçu, modifié et publié par Alizéon. Vous gardez la main sur votre activité.')+panel('État du site',info(p?.published?'Publié · dernière mise à jour '+localTime(p.updated_at):'En préparation / non publié')+(p?.published?'<a class="primary" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Ouvrir mon site ↗</a>':'')+info('Votre catalogue interne peut être mis à jour dans votre espace. Alizéon vérifie et publie les modifications sur le site.'))+panel('Demandes de modification',info('Vous pouvez demander une modification à Alizéon. Aucun changement n’est publié automatiquement.')+(rows('changes').some(x=>x.status==='pending')?info('Une demande est déjà en attente de traitement.'):(!admin&&['owner','manager'].includes(role)?form(field('message','Votre demande','','textarea',{wide:true,extra:'minlength="5" maxlength="1500"'}),'site-change','Envoyer à Alizéon'):'') )+(rows('changes').length?'<div class="work-list">'+rows('changes').slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(x=>card(x.status==='pending'?'En attente':'Traitée',info(x.message)+(x.response?info('Alizéon : '+x.response):''))).join('')+'</div>':empty('Aucune demande de modification.')));}
-function go(k){if(!allowed(k)||k==='ledger'&&role==='staff'||shell.busy()||k===tab)return;tab=k;search='';visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Rubrique chargée.',true,false,false);window.scrollTo(0,0);}
-function open(k,id=''){if(!allowed(k)||!canWrite()||!M.tables[k]||k==='requests'&&basic()&&!id)return;const x=id?rows(k).find(r=>r.id===id):{};if(!x)return;editing={k,id};dc.innerHTML='<div class="dialog-top"><h2>'+esc(id?'Modifier':'Ajouter')+'</h2>'+btn('Fermer','close')+'</div>'+form(fields(k,x));dialog.showModal();}
+function go(k){if(!visible(k)||k==='ledger'&&role==='staff'||shell.busy()||k===tab)return;tab=k;search='';visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Rubrique chargée.',true,false,false);window.scrollTo(0,0);}
+function open(k,id=''){if(!visible(k)||!canWrite()||!M.tables[k]||k==='requests'&&basic()&&!id)return;const x=id?rows(k).find(r=>r.id===id):{};if(!x)return;editing={k,id};dc.innerHTML='<div class="dialog-top"><h2>'+esc(id?'Modifier':'Ajouter')+'</h2>'+btn('Fermer','close')+'</div>'+form(fields(k,x));dialog.showModal();}
 async function checkWrite(u,cid,k,valid){
  const c=result(await sb.from('companies').select('id,status,business_plan,sector,stripe_test_managed,stripe_test_status,stripe_test_paid,stripe_test_plan,stripe_test_period_end').eq('id',cid).maybeSingle());
  if(!valid())throw Error('Session interrompue.');
