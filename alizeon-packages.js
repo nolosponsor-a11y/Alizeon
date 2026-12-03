@@ -5,7 +5,7 @@ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototy
 const fail=s=>{throw Error(s)};
 function exact(x,allowed){if(!obj(x)||Object.keys(x).some(k=>!allowed.includes(k)))fail('Champs inconnus ou format invalide.');}
 function str(x,max,min=0){if(typeof x!=='string'||x.length>max||x.trim().length<min||x.includes('\0'))fail('Texte invalide ou trop long.');return x;}
-function target(x,slug){if(x!==slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(x))fail('Ce fichier ne cible pas cette entreprise.');}
+function target(x,slug){if(typeof x!=='string'||typeof slug!=='string'||x!==slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(x))fail('Ce fichier ne cible pas cette entreprise.');}
 function config(x){
  exact(x,['title','intro','theme','labels','hidden','order','modules']);
  const labels={},hidden=x.hidden??[],order=x.order??[];
@@ -45,7 +45,7 @@ function recordData(module,raw,old={}){
   if(!value){if(f.required)fail(f.label+' : champ obligatoire.');values[f.key]=null;continue;}
   if(f.type==='text')values[f.key]=str(value,500);
   if(f.type==='number'){if(!/^-?\d+(?:\.\d{1,2})?$/.test(value)||!Number.isFinite(Number(value))||Math.abs(Number(value))>100000000)fail(f.label+' : nombre invalide.');values[f.key]=Number(value);}
-  if(f.type==='date'){if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(f.label+' : date invalide.');values[f.key]=value;}
+  if(f.type==='date'){if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000-')||!Number.isFinite(Date.parse(value))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(f.label+' : date invalide.');values[f.key]=value;}
   if(f.type==='choice'){if(!f.options.includes(value))fail(f.label+' : choix invalide.');values[f.key]=value;}
  }
  if(new TextEncoder().encode(JSON.stringify(values)).length>16000)fail('Fiche trop volumineuse.');
