@@ -14,7 +14,7 @@ function config(x){
  for(const arr of [hidden,order])if(new Set(arr).size!==arr.length||arr.some(k=>!keys.includes(k)))fail('Rubrique inconnue ou doublon.');
  if(hidden.includes('home')||hidden.includes('site'))fail('Accueil et Mon site doivent rester visibles.');
  const theme=x.theme??'auto';if(!['auto','default','auto_blue','rental','beauty','artisan','food','sport'].includes(theme))fail('Thème inconnu.');
- return {title:str(x.title??'',100).trim(),intro:str(x.intro??'',500).trim(),theme,labels,hidden:[...hidden],order:[...order],modules:modules(x.modules??[])};
+ const result={title:str(x.title??'',100).trim(),intro:str(x.intro??'',500).trim(),theme,labels,hidden:[...hidden],order:[...order],modules:modules(x.modules??[])};if(new TextEncoder().encode(JSON.stringify(result)).length>14000)fail('Configuration Business trop volumineuse.');return result;
 }
 function key(x){if(typeof x!=='string'||!/^[a-z][a-z0-9_]{0,39}$/.test(x)||['constructor','prototype'].includes(x))fail('Clé métier invalide.');return x;}
 function modules(value){

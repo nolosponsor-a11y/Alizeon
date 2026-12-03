@@ -353,7 +353,7 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=ledger]")===null'),true);
   assert.equal(await evaluate('document.querySelector("#work-nav [aria-current=page]").dataset.tab'),'home');
   noErrors('V2 custom package isolation');console.log('OK V2 site sandbox, private preview, forbidden markup and per-company plan-safe customization');count++;
-  await navigate('business-admin.html?company=20000000-0000-4000-8000-000000000001&section=site');await until(()=>visible('#custom-site-form'),'V2 importer');
+  await navigate('business-admin.html?company=20000000-0000-4000-8000-000000000001');await until(()=>visible('.company-tabs [data-section=site]'),'V2 company detail');await click('.company-tabs [data-section=site]');await until(()=>visible('#custom-site-form'),'V2 importer');
   const packageData={format:'alizeon-site',schema:1,company:'fixture-alpha',site:{title:'Salon importé',html:'<h1>Salon de test</h1>',css:'h1{color:#333}'}};
   await evaluate('(()=>{const f=document.querySelector("#custom-site-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(packageData))+'],"site.alizeon.json",{type:"application/json"}));f.elements.package_file.files=dt.files;window.confirm=()=>true;f.requestSubmit()})()');
   await until(()=>evaluate('window.__fixtureRows.business_site_settings.some(x=>x.custom_site?.title==="Salon importé")'),'V2 saved draft');

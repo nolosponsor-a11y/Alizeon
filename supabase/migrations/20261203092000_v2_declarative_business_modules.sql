@@ -51,7 +51,8 @@ CREATE TABLE public.business_custom_records(
 ALTER TABLE public.business_custom_records ENABLE ROW LEVEL SECURITY;
 CREATE INDEX business_custom_records_scope_idx ON public.business_custom_records(company_id,module_key,created_at DESC,id);
 REVOKE ALL ON public.business_custom_records FROM PUBLIC,anon,authenticated;
-GRANT SELECT,INSERT ON public.business_custom_records TO authenticated;
+GRANT SELECT ON public.business_custom_records TO authenticated;
+GRANT INSERT(company_id,module_key,data,archived) ON public.business_custom_records TO authenticated;
 GRANT UPDATE(data,archived) ON public.business_custom_records TO authenticated;
 CREATE POLICY custom_records_read ON public.business_custom_records FOR SELECT TO authenticated USING (
  EXISTS(SELECT 1 FROM public.studio_admins a WHERE a.user_id=(SELECT auth.uid()))
