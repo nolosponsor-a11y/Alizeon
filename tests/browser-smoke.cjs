@@ -333,8 +333,17 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.equal(await visible('#site-form'),true);
   const invalid=await evaluate(`(()=>{const P=window.AlizeonPackages,base={title:'Test',css:'p{color:#222}'},cases=['<script>test</script>','<img src="https://example.invalid/x" alt="x">','<p onclick="test">x</p>','<a href="javascript:test">x</a>','<iframe src="https://example.invalid">x</iframe>','<form><input></form>','<svg><text>x</text></svg>'];return cases.map(html=>{try{P.documentFor({...base,html},document);return false}catch{return true}})})()`);
   assert.ok(invalid.every(Boolean));await layout(1440,'V2 imported site');
-  // A loaded about:srcdoc child with an opaque origin, not merely a srcdoc attribute.
-  await until(async()=>{const ft=await rpc('Page.getFrameTree');return ft.frameTree.childFrames?.some(x=>x.frame.url==='about:srcdoc')},'V2 real child document');
+  // Pixel-level proof that the sandboxed document is rendered by Chromium, including OOPIFs.
+  async function renderedColor(){
+   const rect=await evaluate('(()=>{const r=document.querySelector("#custom-site iframe").getBoundingClientRect();return {x:r.x+window.scrollX+9,y:r.y+window.scrollY+9}})()');
+   const shot=await rpc('Page.captureScreenshot',{format:'png',clip:{x:Math.floor(rect.x),y:Math.floor(rect.y),width:1,height:1,scale:1}});
+   const png=Buffer.from(shot.data,'base64'),chunks=[];let offset=8,depth,kind;
+   while(offset+12<=png.length){const size=png.readUInt32BE(offset),type=png.toString('ascii',offset+4,offset+8),data=png.subarray(offset+8,offset+8+size);if(type==='IHDR'){depth=data[8];kind=data[9];}if(type==='IDAT')chunks.push(data);offset+=size+12;}
+   assert.equal(depth,8);assert.ok([2,6].includes(kind),'PNG color type '+kind);
+   const scan=require('node:zlib').inflateSync(Buffer.concat(chunks));
+   return '#'+scan.subarray(1,4).toString('hex');
+  }
+  await until(async()=>await renderedColor()==='#f9eee5','V2 actual rendered salon background');
   await rpc('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:3,mobile:true});
   await navigate('entreprise.html?site=fixture-beta&custom=1');await until(()=>visible('#custom-site iframe'),'V2 second site');
   assert.match(await evaluate('document.querySelector("#custom-site iframe").srcdoc'),/Atelier fictif/);
