@@ -333,6 +333,15 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.equal(await visible('#site-form'),true);
   const invalid=await evaluate(`(()=>{const P=window.AlizeonPackages,base={title:'Test',css:'p{color:#222}'},cases=['<script>test</script>','<img src="https://example.invalid/x" alt="x">','<p onclick="test">x</p>','<a href="javascript:test">x</a>','<iframe src="https://example.invalid">x</iframe>','<form><input></form>','<svg><text>x</text></svg>'];return cases.map(html=>{try{P.documentFor({...base,html},document);return false}catch{return true}})})()`);
   assert.ok(invalid.every(Boolean));await layout(1440,'V2 imported site');
+  // A loaded about:srcdoc child with an opaque origin, not merely a srcdoc attribute.
+  await until(async()=>{const ft=await rpc('Page.getFrameTree');return ft.frameTree.childFrames?.some(x=>x.frame.url==='about:srcdoc')},'V2 real child document');
+  await rpc('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:3,mobile:true});
+  await navigate('entreprise.html?site=fixture-beta&custom=1');await until(()=>visible('#custom-site iframe'),'V2 second site');
+  assert.match(await evaluate('document.querySelector("#custom-site iframe").srcdoc'),/Atelier fictif/);
+  assert.match(await evaluate('document.querySelector("#custom-site iframe").srcdoc'),/#15232d/);
+  assert.equal(await evaluate('document.querySelector("#custom-site iframe").getBoundingClientRect().height'),850);
+  await layout(393,'V2 second site mobile');
+  await rpc('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   await navigate('entreprise.html?preview=20000000-0000-4000-8000-000000000001&custom=1');await until(()=>visible('#custom-site iframe'),'V2 private preview');assert.equal(await visible('#site-form'),false);
   await evaluate('window.__fixtureAuth("SIGNED_OUT",null)');assert.equal(await evaluate('document.querySelector("#custom-site iframe")===null'),true);
   await navigate('business.html?custom=1');await until(()=>visible('#work-view'),'V2 customized Business');
@@ -363,6 +372,11 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   await evaluate('(()=>{const f=document.querySelector("#custom-business-form");f.elements.title.value="Espace Alpha personnalisé";f.elements.label_requests.value="Rendez-vous Alpha";f.elements.hide_resources.checked=true;f.requestSubmit()})()');
   await until(()=>evaluate('window.__fixtureRows.companies[0].business_config?.title==="Espace Alpha personnalisé"'),'V2 saved Business configuration');
   assert.equal(await evaluate('window.__fixtureRows.companies[1].business_config==null'),true);
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 editor refreshed');
+  const extData={format:'alizeon-extension',schema:1,company:'fixture-alpha',module:{key:'loyalty',title:'Fidélité',fields:[{key:'client',label:'Client',type:'text',required:true},{key:'points',label:'Points',type:'number'}]}};
+  await evaluate('(()=>{const f=document.querySelector("#import-extension-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(extData))+'],"extension.alizeon.json",{type:"application/json"}));f.elements.package_file.files=dt.files;f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.companies[0].business_config?.modules.some(m=>m.key==="loyalty")'),'V2 extension import');
+  assert.equal(await evaluate('window.__fixtureRows.companies[0].business_config.title'),'Espace Alpha personnalisé');
   noErrors('V2 import and editor');console.log('OK V2 import saves draft only, editor saves target company only');count++;
 
   // Optional independent axe-core audit, installed only in the isolated CI runner.

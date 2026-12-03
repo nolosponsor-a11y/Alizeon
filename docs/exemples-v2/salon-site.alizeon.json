@@ -1,0 +1,14 @@
+{
+  "format": "alizeon-site",
+  "schema": 1,
+  "company": "salon-demo",
+  "site": {
+    "title": "Maison Iris — exemple fictif",
+    "html": "<main class=\"salon\"><header><p>MAISON IRIS</p><nav aria-label=\"Navigation\"><a href=\"#services\">Nos prestations</a></nav></header><section class=\"hero\"><p>COIFFURE SUR MESURE</p><h1>La beauté, à votre rythme.</h1><p>Un salon fictif à La Réunion.</p><a href=\"#services\">Découvrir</a></section><section id=\"services\"><h2>Un savoir-faire personnalisé</h2><div class=\"grid\"><article><h3>Coupe</h3><p>Une silhouette adaptée à votre style.</p></article><article><h3>Coloration</h3><p>Des nuances pensées pour vous.</p></article></div></section><footer>Les demandes se font dans le formulaire Alizéon situé sous cette vitrine.</footer></main>",
+    "css": ".salon{font-family:Georgia,serif;background:#f8f0e9;color:#3b2924;min-height:100vh}.salon header,.salon footer,.salon section{padding:clamp(20px,5vw,70px)}.salon header{display:flex;align-items:center;justify-content:space-between;gap:12px}.salon a{color:inherit}.hero{background:#ead2c4;min-height:260px;display:grid;align-content:center}.hero h1{font-size:clamp(2rem,7vw,5rem);max-width:12ch;line-height:1.04}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px}.grid article{border:1px solid #aa8b7b;padding:24px}.salon footer{font:1rem system-ui}",
+    "height": {
+      "desktop": 1000,
+      "mobile": 1250
+    }
+  }
+}

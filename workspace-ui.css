@@ -136,3 +136,9 @@ body[data-workspace] dialog{overflow:auto;overscroll-behavior:contain}
 .custom-site-frame{display:block;width:100%;height:min(78rem,calc(100dvh - 5rem));min-height:28rem;border:1px solid #d5d9d3;border-radius:12px;background:white}
 body[data-custom-site=true] #site-view>.public-hero,body[data-custom-site=true] #site-about,body[data-custom-site=true] #site-hours,body[data-custom-site=true] #site-practical{display:none}
 body[data-custom-site=true] #custom-site{margin-bottom:1.5rem}
+
+.custom-site-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+body[data-custom-site=true] .public-main{max-width:none;width:100%;padding:16px}
+body[data-custom-site=true] #site-view>.public-section{max-width:1000px;margin:16px auto}
+.custom-site-frame{height:var(--custom-desktop-height,1000px);min-height:0}
+@media(max-width:720px){.custom-site-frame{height:var(--custom-mobile-height,1200px)}}

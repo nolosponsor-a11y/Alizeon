@@ -33,3 +33,11 @@ assert.deepEqual(P.recordData(moduleDef,{client:'Fictif',amount:'12.50',date:'20
 for(const fields of [{client:''},{client:'F',amount:'abc'},{client:'F',date:'2026-02-30'},{client:'F',shade:'C'}])assert.throws(()=>P.recordData(moduleDef,fields));
 assert.throws(()=>P.modules([moduleDef,moduleDef]));assert.throws(()=>P.modules([{...moduleDef,fields:[{key:'x',label:'X',type:'script'}]}]));
 console.log('OK custom module schema, typed records and historical fields');
+
+const prev=P.config({title:'Conservé',labels:{requests:'Demandes'},modules:[moduleDef]});
+const patch={format:'alizeon-business-patch',schema:1,company:slug,business:{theme:'food',labels:{home:'Accueil personnalisé'}}};
+const changed=P.parse(JSON.stringify(patch),slug,'alizeon-business',prev);assert.equal(changed.title,'Conservé');assert.equal(changed.labels.requests,'Demandes');assert.equal(changed.labels.home,'Accueil personnalisé');assert.equal(changed.modules.length,1);
+const ext={format:'alizeon-extension',schema:1,company:slug,module:{key:'gifts',title:'Cartes cadeaux',fields:[{key:'ref',label:'Référence',type:'text'}]}};
+const extended=P.parse(JSON.stringify(ext),slug,'alizeon-extension',prev);assert.equal(extended.modules.length,2);assert.equal(extended.title,'Conservé');assert.equal(P.parse(JSON.stringify(ext),slug,'alizeon-extension',extended).modules.length,2);
+assert.throws(()=>P.parse(JSON.stringify({...patch,business:{modules:[]}}),slug,'alizeon-business',prev));assert.throws(()=>P.site({...pkg.site,height:{desktop:10000,mobile:700}}));
+console.log('OK non-destructive Business patch and standalone module import');
