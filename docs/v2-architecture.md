@@ -1,0 +1,4 @@
+# Alizéon V2 — sites et Business personnalisés
+Branche de développement isolée. Aucun déploiement ni changement de base de production tant que les tests n'ont pas validé la migration.
+Format initial: JSON autonome, schema 1, cible company = slug. Site: titre, fragment HTML, CSS. Images intégrées JPEG/PNG/WebP, 600 Ko au total. Le rendu se fait dans un iframe sandbox sans scripts, même origine, formulaires, navigation externe ni accès au stockage. Le formulaire public reste dans l'interface de confiance Alizéon. L'import n'exécute aucun JavaScript, SQL ni code serveur.
+Business: configuration déclarative (nom, introduction, thème, libellés, ordre et rubriques masquées), toujours intersectée avec les permissions de la formule et du rôle. Les extensions métier exécutables et les nouveaux modèles de données nécessiteront une revue et un déploiement contrôlés. Le format ZIP et l'hébergement indépendant avec JavaScript ne sont pas inclus dans ce premier format.

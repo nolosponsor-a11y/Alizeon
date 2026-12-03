@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+require('../alizeon-packages.js');
+const P=globalThis.AlizeonPackages,slug='salon-test';
+const pkg={format:'alizeon-site',schema:1,company:slug,site:{title:'Salon',html:'<section><h1>Salon</h1></section>',css:'section{background:#eee}'}};
+assert.deepEqual(P.parse(JSON.stringify(pkg),slug,'alizeon-site'),pkg.site);
+for(const invalid of [{...pkg,company:'other'},{...pkg,schema:2},{...pkg,format:'alizeon-business'},{...pkg,unknown:1},{...pkg,site:{...pkg.site,css:'@import "https://example.invalid"'}},{...pkg,site:{...pkg.site,css:'</style>'}},{...pkg,site:{...pkg.site,html:'x'.repeat(480001)}}])assert.throws(()=>P.parse(JSON.stringify(invalid),slug,'alizeon-site'));
+const cfg={format:'alizeon-business',schema:1,company:slug,business:{title:'Salon',theme:'beauty',labels:{requests:'Mes rendez-vous'},hidden:['resources'],order:['requests','home']}};
+const c=P.parse(JSON.stringify(cfg),slug,'alizeon-business');
+assert.deepEqual(P.visible(c,k=>['home','requests','site','resources'].includes(k)),['requests','home','site']);
+for(const x of [{hidden:['home']},{hidden:['site']},{order:['home','home']},{labels:{admin:'Bad'}},{theme:'wrong'},{code:'bad'}])assert.throws(()=>P.config(x));
+assert.deepEqual(P.visible({},k=>k==='home'||k==='site'),['home','site']);
+console.log('OK package schema, target, limits, configuration and module allowlist');
