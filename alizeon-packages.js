@@ -7,14 +7,49 @@ function exact(x,allowed){if(!obj(x)||Object.keys(x).some(k=>!allowed.includes(k
 function str(x,max,min=0){if(typeof x!=='string'||x.length>max||x.trim().length<min||x.includes('\0'))fail('Texte invalide ou trop long.');return x;}
 function target(x,slug){if(x!==slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(x))fail('Ce fichier ne cible pas cette entreprise.');}
 function config(x){
- exact(x,['title','intro','theme','labels','hidden','order']);
+ exact(x,['title','intro','theme','labels','hidden','order','modules']);
  const labels={},hidden=x.hidden??[],order=x.order??[];
  if(!obj(x.labels??{})||!Array.isArray(hidden)||!Array.isArray(order)||hidden.length>keys.length||order.length>keys.length)fail('Configuration Business invalide.');
  for(const [k,v] of Object.entries(x.labels??{})){if(!keys.includes(k))fail('Rubrique inconnue.');labels[k]=str(v,60,1).trim();}
  for(const arr of [hidden,order])if(new Set(arr).size!==arr.length||arr.some(k=>!keys.includes(k)))fail('Rubrique inconnue ou doublon.');
  if(hidden.includes('home')||hidden.includes('site'))fail('Accueil et Mon site doivent rester visibles.');
  const theme=x.theme??'auto';if(!['auto','default','auto_blue','rental','beauty','artisan','food','sport'].includes(theme))fail('Thème inconnu.');
- return {title:str(x.title??'',100).trim(),intro:str(x.intro??'',500).trim(),theme,labels,hidden:[...hidden],order:[...order]};
+ return {title:str(x.title??'',100).trim(),intro:str(x.intro??'',500).trim(),theme,labels,hidden:[...hidden],order:[...order],modules:modules(x.modules??[])};
+}
+function key(x){if(typeof x!=='string'||!/^[a-z][a-z0-9_]{0,39}$/.test(x)||['constructor','prototype'].includes(x))fail('Clé métier invalide.');return x;}
+function modules(value){
+ if(!Array.isArray(value)||value.length>5)fail('Maximum cinq extensions par entreprise.');
+ const seen=new Set();
+ return value.map(m=>{
+  exact(m,['key','title','description','fields']);const id=key(m.key);
+  if(seen.has(id))fail('Extension en double.');seen.add(id);
+  if(!Array.isArray(m.fields)||m.fields.length<1||m.fields.length>12)fail('Une extension doit avoir 1 à 12 champs.');
+  const fields=new Set();
+  return {key:id,title:str(m.title,80,1).trim(),description:str(m.description??'',500).trim(),fields:m.fields.map(f=>{
+   exact(f,['key','label','type','required','options']);const k=key(f.key);
+   if(fields.has(k))fail('Champ en double.');fields.add(k);
+   if(!['text','number','date','choice'].includes(f.type)||typeof (f.required??false)!=='boolean')fail('Type de champ invalide.');
+   const result={key:k,label:str(f.label,80,1).trim(),type:f.type,required:f.required??false};
+   if(f.type==='choice'){
+    if(!Array.isArray(f.options)||f.options.length<1||f.options.length>15)fail('Choix invalides.');
+    result.options=f.options.map(v=>str(v,60,1).trim());if(new Set(result.options).size!==result.options.length)fail('Choix en double.');
+   }else if(Object.hasOwn(f,'options'))fail('Options réservées aux listes de choix.');
+   return result;
+  })};
+ });
+}
+function recordData(module,raw,old={}){
+ const m=modules([module])[0],values={...old};
+ for(const f of m.fields){
+  const value=String(raw[f.key]??'').trim();
+  if(!value){if(f.required)fail(f.label+' : champ obligatoire.');values[f.key]=null;continue;}
+  if(f.type==='text')values[f.key]=str(value,500);
+  if(f.type==='number'){if(!/^-?\d+(?:\.\d{1,2})?$/.test(value)||!Number.isFinite(Number(value))||Math.abs(Number(value))>100000000)fail(f.label+' : nombre invalide.');values[f.key]=Number(value);}
+  if(f.type==='date'){if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(f.label+' : date invalide.');values[f.key]=value;}
+  if(f.type==='choice'){if(!f.options.includes(value))fail(f.label+' : choix invalide.');values[f.key]=value;}
+ }
+ if(new TextEncoder().encode(JSON.stringify(values)).length>16000)fail('Fiche trop volumineuse.');
+ return values;
 }
 function site(x){
  exact(x,['title','html','css']);
@@ -94,5 +129,5 @@ async function readFile(file,slug,kind){
  try{raw=bytes[0]===80&&bytes[1]===75?await unzip(bytes):new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){if(e instanceof RangeError)fail('ZIP tronqué.');throw e;}
  return parse(raw,slug,kind);
 }
-root.AlizeonPackages={parse,site,config,visible,documentFor,frame,readFile,keys,crc32};
+root.AlizeonPackages={parse,site,config,visible,documentFor,frame,readFile,keys,crc32,modules,recordData};
 })(globalThis);

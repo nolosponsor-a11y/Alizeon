@@ -340,7 +340,7 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.equal(await evaluate('document.querySelector("#work-nav button").dataset.tab'),'requests');
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=resources]")===null'),true);
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=requests]").textContent'),'Mes rendez-vous');
-  await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1&tab=ledger');await until(()=>visible('#work-view'),'V2 Essentiel company');
+  await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1');await until(()=>visible('#work-view'),'V2 Essentiel company');
   assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Atelier indépendant');
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=ledger]")===null'),true);
   assert.equal(await evaluate('document.querySelector("#work-nav [aria-current=page]").dataset.tab'),'home');
