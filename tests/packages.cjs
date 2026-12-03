@@ -41,3 +41,8 @@ const ext={format:'alizeon-extension',schema:1,company:slug,module:{key:'gifts',
 const extended=P.parse(JSON.stringify(ext),slug,'alizeon-extension',prev);assert.equal(extended.modules.length,2);assert.equal(extended.title,'Conservé');assert.equal(P.parse(JSON.stringify(ext),slug,'alizeon-extension',extended).modules.length,2);
 assert.throws(()=>P.parse(JSON.stringify({...patch,business:{modules:[]}}),slug,'alizeon-business',prev));assert.throws(()=>P.site({...pkg.site,height:{desktop:10000,mobile:700}}));
 console.log('OK non-destructive Business patch and standalone module import');
+
+// Regression: missing or non-string company targets must never match.
+for(const target of [undefined,null,123,true])assert.throws(()=>P.parse(JSON.stringify({...pkg,company:target}),target,'alizeon-site'));
+assert.throws(()=>P.recordData(moduleDef,{client:'F',date:'0000-01-01'}));
+console.log('OK strict company target and supported calendar year');
