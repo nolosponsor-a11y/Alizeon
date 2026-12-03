@@ -323,6 +323,40 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.ok(await evaluate('document.getElementById("work-content").textContent.includes('+JSON.stringify(sentinel)+')'));
   noErrors('inert untrusted markup');console.log('OK untrusted markup stays text in Business, Studio, administration and form fields');count++;
 
+
+  // V2: browser isolation, package validation, company-specific Business configuration.
+  await rpc('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await navigate('entreprise.html?site=fixture-alpha&custom=1');await until(()=>visible('#custom-site iframe'),'V2 custom showcase');
+  assert.equal(await evaluate('document.querySelector("#custom-site iframe").getAttribute("sandbox")'),'');
+  assert.match(await evaluate('document.querySelector("#custom-site iframe").srcdoc'),/Salon fictif/);
+  assert.equal(await evaluate('document.querySelector("#custom-site iframe").contentDocument===null'),true);
+  assert.equal(await visible('#site-form'),true);
+  const invalid=await evaluate(`(()=>{const P=window.AlizeonPackages,base={title:'Test',css:'p{color:#222}'},cases=['<script>test</script>','<img src="https://example.invalid/x" alt="x">','<p onclick="test">x</p>','<a href="javascript:test">x</a>','<iframe src="https://example.invalid">x</iframe>','<form><input></form>','<svg><text>x</text></svg>'];return cases.map(html=>{try{P.documentFor({...base,html},document);return false}catch{return true}})})()`);
+  assert.ok(invalid.every(Boolean));await layout(1440,'V2 imported site');
+  await navigate('entreprise.html?preview=20000000-0000-4000-8000-000000000001&custom=1');await until(()=>visible('#custom-site iframe'),'V2 private preview');assert.equal(await visible('#site-form'),false);
+  await evaluate('window.__fixtureAuth("SIGNED_OUT",null)');assert.equal(await evaluate('document.querySelector("#custom-site iframe")===null'),true);
+  await navigate('business.html?custom=1');await until(()=>visible('#work-view'),'V2 customized Business');
+  assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Salon sur mesure');
+  assert.equal(await evaluate('document.querySelector("#work-nav button").dataset.tab'),'requests');
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=resources]")===null'),true);
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=requests]").textContent'),'Mes rendez-vous');
+  await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1&tab=ledger');await until(()=>visible('#work-view'),'V2 Essentiel company');
+  assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Atelier indépendant');
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=ledger]")===null'),true);
+  assert.equal(await evaluate('document.querySelector("#work-nav [aria-current=page]").dataset.tab'),'home');
+  noErrors('V2 custom package isolation');console.log('OK V2 site sandbox, private preview, forbidden markup and per-company plan-safe customization');count++;
+  await navigate('business-admin.html?company=20000000-0000-4000-8000-000000000001&section=site');await until(()=>visible('#custom-site-form'),'V2 importer');
+  const packageData={format:'alizeon-site',schema:1,company:'fixture-alpha',site:{title:'Salon importé',html:'<h1>Salon de test</h1>',css:'h1{color:#333}'}};
+  await evaluate('(()=>{const f=document.querySelector("#custom-site-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(packageData))+'],"site.alizeon.json",{type:"application/json"}));f.elements.package_file.files=dt.files;window.confirm=()=>true;f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.business_site_settings.some(x=>x.custom_site?.title==="Salon importé")'),'V2 saved draft');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 draft refresh');
+  assert.equal(await evaluate('window.__fixtureRows.business_public_sites.some(x=>x.custom_site!=null)'),false);
+  await click('.company-tabs [data-section=business]');await until(()=>visible('#custom-business-form'),'V2 Business editor');
+  await evaluate('(()=>{const f=document.querySelector("#custom-business-form");f.elements.title.value="Espace Alpha personnalisé";f.elements.label_requests.value="Rendez-vous Alpha";f.elements.hide_resources.checked=true;f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.companies[0].business_config?.title==="Espace Alpha personnalisé"'),'V2 saved Business configuration');
+  assert.equal(await evaluate('window.__fixtureRows.companies[1].business_config==null'),true);
+  noErrors('V2 import and editor');console.log('OK V2 import saves draft only, editor saves target company only');count++;
+
   // Optional independent axe-core audit, installed only in the isolated CI runner.
   if(process.env.AXE_SOURCE){
    const axeSource=fs.readFileSync(process.env.AXE_SOURCE,'utf8');

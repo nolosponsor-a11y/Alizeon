@@ -11,3 +11,19 @@ assert.deepEqual(P.visible(c,k=>['home','requests','site','resources'].includes(
 for(const x of [{hidden:['home']},{hidden:['site']},{order:['home','home']},{labels:{admin:'Bad'}},{theme:'wrong'},{code:'bad'}])assert.throws(()=>P.config(x));
 assert.deepEqual(P.visible({},k=>k==='home'||k==='site'),['home','site']);
 console.log('OK package schema, target, limits, configuration and module allowlist');
+
+const {deflateRawSync}=require('node:zlib');
+function zip(raw,method=0,filename='package.json'){
+ const bytes=Buffer.from(raw),name=Buffer.from(filename),data=method===8?deflateRawSync(bytes):bytes,crc=P.crc32(bytes),local=Buffer.alloc(30),central=Buffer.alloc(46),end=Buffer.alloc(22);
+ local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);local.writeUInt16LE(method,8);local.writeUInt32LE(crc,14);local.writeUInt32LE(data.length,18);local.writeUInt32LE(bytes.length,22);local.writeUInt16LE(name.length,26);
+ central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(method,10);central.writeUInt32LE(crc,16);central.writeUInt32LE(data.length,20);central.writeUInt32LE(bytes.length,24);central.writeUInt16LE(name.length,28);
+ end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);end.writeUInt32LE(central.length+name.length,12);end.writeUInt32LE(local.length+name.length+data.length,16);
+ return Buffer.concat([local,name,data,central,name,end]);
+}
+(async()=>{
+ for(const method of [0,8])assert.deepEqual(await P.readFile(new Blob([zip(JSON.stringify(pkg),method)]),slug,'alizeon-site'),pkg.site);
+ assert.deepEqual(await P.readFile(new Blob([JSON.stringify(pkg)]),slug,'alizeon-site'),pkg.site);
+ const damaged=zip(JSON.stringify(pkg));damaged[45]^=1;
+ for(const bytes of [damaged,zip(JSON.stringify(pkg),0,'../package.json'),zip('x'.repeat(620000),8),Buffer.from('PK')])await assert.rejects(()=>P.readFile(new Blob([bytes]),slug,'alizeon-site'));
+ console.log('OK raw JSON, stored and deflate ZIP, CRC, path, size and truncation checks');
+})().catch(e=>{console.error(e);process.exitCode=1;});
