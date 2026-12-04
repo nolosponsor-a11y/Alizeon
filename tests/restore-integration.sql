@@ -377,6 +377,19 @@ BEGIN
  blocked:=false;BEGIN INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(other,'service_history','{"client":"X"}'); EXCEPTION WHEN insufficient_privilege OR raise_exception THEN blocked:=true;END;
  IF NOT blocked THEN RAISE EXCEPTION 'Foreign custom write accepted'; END IF;
  IF EXISTS(SELECT 1 FROM public.business_custom_records WHERE company_id=other) THEN RAISE EXCEPTION 'Foreign custom read'; END IF;
+ -- Direct writes must not bypass the field validators or change the record scope.
+ blocked:=false;BEGIN INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(cid,'service_history','{"client":"X","price":12.345}'); EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Invalid custom decimal precision accepted'; END IF;
+ blocked:=false;BEGIN INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(cid,'service_history','{"client":"X","type":"Unknown"}'); EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Invalid custom option accepted'; END IF;
+ blocked:=false;BEGIN INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES(cid,'service_history','{"client":"X","date":"2026-02-30"}'); EXCEPTION WHEN datetime_field_overflow OR invalid_datetime_format OR raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Invalid custom date accepted'; END IF;
+ blocked:=false;BEGIN UPDATE public.business_custom_records SET company_id=other WHERE id=rid; EXCEPTION WHEN insufficient_privilege THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Custom record tenant column writable'; END IF;
+ blocked:=false;BEGIN UPDATE public.business_custom_records SET module_key='other_module' WHERE id=rid; EXCEPTION WHEN insufficient_privilege THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Custom record module column writable'; END IF;
+ blocked:=false;BEGIN DELETE FROM public.business_custom_records WHERE id=rid; EXCEPTION WHEN insufficient_privilege THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Custom record deletion allowed'; END IF;
  EXECUTE 'RESET ROLE';
  UPDATE public.company_members SET role='staff' WHERE company_id=cid AND user_id=uid;
  EXECUTE 'SET LOCAL ROLE authenticated';
