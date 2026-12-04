@@ -365,6 +365,16 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.match(await evaluate('document.getElementById("work-content").textContent'),/Client fictif/);
   await click('[data-action=extension-edit]');await evaluate('(()=>{const f=document.querySelector("#extension-form");f.elements.custom_teinte.value="Châtain";f.requestSubmit()})()');
   await until(()=>evaluate('window.__fixtureRows.business_custom_records[0].data.teinte==="Châtain"'),'V2 custom record edit');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 edited record refreshed');
+  const searchExtension=async(value)=>evaluate('(()=>{const el=document.getElementById("work-search");el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await searchExtension('CHATAIN');
+  assert.equal(await visible('[data-action=extension-edit]'),true);
+  await searchExtension('aucune-correspondance');
+  assert.equal(await visible('[data-action=extension-edit]'),false);
+  assert.match(await evaluate('document.getElementById("work-content").textContent'),/Aucune fiche ne correspond/);
+  await searchExtension('');
+  assert.equal(await visible('[data-action=extension-edit]'),true);
+
   await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1');await until(()=>visible('#work-view'),'V2 Essentiel company');
   assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Atelier indépendant');
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=extensions]")===null'),true);
