@@ -59,3 +59,10 @@ console.log('OK strict company target and supported calendar year');
  await assert.rejects(()=>P.readFile(new Blob([corrupt]),slug,'alizeon-site'));
  console.log('OK ZIP extra fields and bounded entry comment');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const incompatible={...moduleDef,fields:moduleDef.fields.map(f=>f.key==='amount'?{...f,type:'text'}:f)};
+assert.throws(()=>P.parse(JSON.stringify({...ext,module:incompatible}),slug,'alizeon-extension',prev),/migration/);
+assert.throws(()=>P.parse(JSON.stringify({format:'alizeon-business',schema:1,company:slug,business:{modules:[incompatible]}}),slug,'alizeon-business',prev),/migration/);
+const compatible={...moduleDef,title:'Nouveau titre',fields:[...moduleDef.fields,{key:'note',label:'Note',type:'text'}]};
+assert.equal(P.parse(JSON.stringify({...ext,module:compatible}),slug,'alizeon-extension',prev).modules[0].fields.length,5);
+console.log('OK incompatible type changes rejected, compatible additions accepted');
