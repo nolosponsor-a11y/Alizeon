@@ -116,15 +116,15 @@ function frame(value,doc){
 function visible(configValue,allowed){const c=config(configValue??{});return [...c.order,...keys.filter(k=>!c.order.includes(k))].filter(k=>allowed(k)&&!c.hidden.includes(k));}
 function crc32(bytes){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
 async function unzip(bytes){
- // A deliberately narrow ZIP profile: exactly one package.json, no paths or metadata.
+ // A deliberately narrow ZIP profile: exactly one package.json, no paths; bounded ZIP metadata ignored.
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),u16=n=>v.getUint16(n,true),u32=n=>v.getUint32(n,true),decode=x=>new TextDecoder('utf-8',{fatal:true}).decode(x);
  const end=bytes.length-22;if(end<30||u32(end)!==0x06054b50||u16(end+4)||u16(end+6)||u16(end+8)!==1||u16(end+10)!==1||u16(end+20)!==0)fail('ZIP invalide : un seul package.json sans commentaire est attendu.');
  const start=u32(end+16),size=u32(end+12);
- if(start<30||start+size!==end||size!==58||u32(start)!==0x02014b50||u16(start+28)!==12||u16(start+30)||u16(start+32)||u16(start+34)||u32(start+42)!==0||decode(bytes.slice(start+46,end))!=='package.json')fail('Structure ZIP non compatible.');
+ if(start<42||start+size!==end||size<58||u32(start)!==0x02014b50||u16(start+28)!==12||size!==58+u16(start+30)+u16(start+32)||u16(start+34)||u32(start+42)!==0||decode(bytes.slice(start+46,start+58))!=='package.json')fail('Structure ZIP non compatible.');
  const flags=u16(start+8),method=u16(start+10),crc=u32(start+16),compressed=u32(start+20),length=u32(start+24);
  if((flags&~0x800)!==0||![0,8].includes(method)||length<1||length>LIMIT+10000||compressed<1||compressed>LIMIT+10000)fail('ZIP chiffré, volumineux ou non compatible.');
- if(u32(0)!==0x04034b50||u16(6)!==flags||u16(8)!==method||u32(14)!==crc||u32(18)!==compressed||u32(22)!==length||u16(26)!==12||u16(28)!==0||decode(bytes.slice(30,42))!=='package.json'||42+compressed!==start)fail('Entrée ZIP incohérente.');
- const data=bytes.slice(42,start);let output;
+ if(u32(0)!==0x04034b50||u16(6)!==flags||u16(8)!==method||u32(14)!==crc||u32(18)!==compressed||u32(22)!==length||u16(26)!==12||decode(bytes.slice(30,42))!=='package.json'||42+u16(28)+compressed!==start)fail('Entrée ZIP incohérente.');
+ const data=bytes.slice(42+u16(28),start);let output;
  if(method===0)output=data;
  else{
   if(typeof DecompressionStream!=='function')fail('Ce navigateur ne décompresse pas ce ZIP. Importez package.json.');
