@@ -374,6 +374,22 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.match(await evaluate('document.getElementById("work-content").textContent'),/Aucune fiche ne correspond/);
   await searchExtension('');
   assert.equal(await visible('[data-action=extension-edit]'),true);
+  // 85 additional fictitious records: verify actual page boundaries and return navigation.
+  await evaluate('(()=>{const rows=window.__fixtureRows.business_custom_records,base=rows[0];for(let i=0;i<85;i++)rows.push({...base,id:"30000000-0000-4000-8000-"+String(i+1).padStart(12,"0"),created_at:new Date(Date.UTC(2025,0,1,0,i)).toISOString(),data:{...base.data,client:"Pagination "+i}});})()');
+  await click('#work-refresh');
+  await until(()=>visible('[data-action=extension-next]'),'V2 first page next');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
+  await click('[data-action=extension-next]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 2")'),'V2 second page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
+  await click('[data-action=extension-next]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 3")'),'V2 last page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),6);
+  assert.equal(await visible('[data-action=extension-next]'),false);
+  await click('[data-action=extension-prev]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 2")'),'V2 previous page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
+
 
   await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1');await until(()=>visible('#work-view'),'V2 Essentiel company');
   assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Atelier indépendant');
