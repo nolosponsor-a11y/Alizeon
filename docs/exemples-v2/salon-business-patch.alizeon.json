@@ -1,0 +1,19 @@
+{
+  "format": "alizeon-business-patch",
+  "schema": 1,
+  "company": "salon-demo",
+  "business": {
+    "title": "Maison Iris Business",
+    "theme": "beauty",
+    "labels": {
+      "requests": "Rendez-vous",
+      "resources": "Produits et matériel"
+    },
+    "order": [
+      "home",
+      "requests",
+      "planning",
+      "catalog"
+    ]
+  }
+}

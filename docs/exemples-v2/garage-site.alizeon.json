@@ -1,0 +1,14 @@
+{
+  "format": "alizeon-site",
+  "schema": 1,
+  "company": "garage-demo",
+  "site": {
+    "title": "Atelier Ligne Rouge — exemple fictif",
+    "html": "<main class=\"garage\"><header><strong>LIGNE ROUGE</strong><a href=\"#atelier\">L’atelier</a></header><section class=\"hero\"><p>ATELIER AUTO FICTIF</p><h1>Précision. Entretien. Confiance.</h1><p>Diagnostic, entretien et accompagnement automobile.</p></section><section id=\"atelier\"><h2>Nos interventions</h2><div class=\"row\"><article><h3>01 — Entretien</h3><p>Suivi et révision.</p></article><article><h3>02 — Diagnostic</h3><p>Recherche de panne.</p></article></div></section><footer>Contactez l’atelier via le formulaire ci-dessous.</footer></main>",
+    "css": ".garage{font-family:system-ui;background:#111820;color:#f5f7fa;min-height:100vh}.garage header,.garage section,.garage footer{padding:clamp(20px,5vw,64px)}.garage header{display:flex;justify-content:space-between;border-bottom:1px solid #d84645}.garage a{color:#fff}.hero{border-left:12px solid #d84645;background:#202d39}.hero h1{font-size:clamp(2rem,6vw,4.7rem);text-transform:uppercase;max-width:15ch}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px}.row article{background:#263442;padding:24px;border-top:4px solid #d84645}",
+    "height": {
+      "desktop": 880,
+      "mobile": 1100
+    }
+  }
+}

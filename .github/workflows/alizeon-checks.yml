@@ -1,7 +1,7 @@
 name: Alizeon - tests de regression
 on:
   push:
-    branches: [main]
+    branches: [main, v2-sites-sur-mesure]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -71,6 +71,8 @@ jobs:
         run: node tests/stripe-company.cjs
       - name: Matrice formulaires secteurs et roles
         run: node tests/form-matrix.cjs
+      - name: Formats import V2
+        run: node tests/packages.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:

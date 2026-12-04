@@ -323,6 +323,106 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.ok(await evaluate('document.getElementById("work-content").textContent.includes('+JSON.stringify(sentinel)+')'));
   noErrors('inert untrusted markup');console.log('OK untrusted markup stays text in Business, Studio, administration and form fields');count++;
 
+
+  // V2: browser isolation, package validation, company-specific Business configuration.
+  await rpc('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await navigate('entreprise.html?site=fixture-alpha&custom=1');await until(()=>visible('#custom-site iframe'),'V2 custom showcase');
+  assert.equal(await evaluate('document.querySelector("#custom-site iframe").getAttribute("sandbox")'),'');
+  assert.match(await evaluate('document.querySelector("#custom-site iframe").srcdoc'),/Salon fictif/);
+  assert.equal(await evaluate('document.querySelector("#custom-site iframe").contentDocument===null'),true);
+  assert.equal(await visible('#site-form'),true);
+  const invalid=await evaluate(`(()=>{const P=window.AlizeonPackages,base={title:'Test',css:'p{color:#222}'},cases=['<script>test</script>','<img src="https://example.invalid/x" alt="x">','<p onclick="test">x</p>','<a href="javascript:test">x</a>','<iframe src="https://example.invalid">x</iframe>','<form><input></form>','<svg><text>x</text></svg>'];return cases.map(html=>{try{P.documentFor({...base,html},document);return false}catch{return true}})})()`);
+  assert.ok(invalid.every(Boolean));await layout(1440,'V2 imported site');
+  // Pixel-level proof that the sandboxed document is rendered by Chromium, including OOPIFs.
+  async function renderedColor(){
+   const rect=await evaluate('(()=>{const r=document.querySelector("#custom-site iframe").getBoundingClientRect();return {x:r.x+window.scrollX+9,y:r.y+window.scrollY+9}})()');
+   const shot=await rpc('Page.captureScreenshot',{format:'png',clip:{x:Math.floor(rect.x),y:Math.floor(rect.y),width:1,height:1,scale:1}});
+   const png=Buffer.from(shot.data,'base64'),chunks=[];let offset=8,depth,kind;
+   while(offset+12<=png.length){const size=png.readUInt32BE(offset),type=png.toString('ascii',offset+4,offset+8),data=png.subarray(offset+8,offset+8+size);if(type==='IHDR'){depth=data[8];kind=data[9];}if(type==='IDAT')chunks.push(data);offset+=size+12;}
+   assert.equal(depth,8);assert.ok([2,6].includes(kind),'PNG color type '+kind);
+   const scan=require('node:zlib').inflateSync(Buffer.concat(chunks));
+   return '#'+scan.subarray(1,4).toString('hex');
+  }
+  await until(async()=>await renderedColor()==='#f9eee5','V2 actual rendered salon background');
+  await rpc('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:3,mobile:true});
+  await navigate('entreprise.html?site=fixture-beta&custom=1');await until(()=>visible('#custom-site iframe'),'V2 second site');
+  assert.match(await evaluate('document.querySelector("#custom-site iframe").srcdoc'),/Atelier fictif/);
+  assert.match(await evaluate('document.querySelector("#custom-site iframe").srcdoc'),/#15232d/);
+  assert.equal(await evaluate('document.querySelector("#custom-site iframe").getBoundingClientRect().height'),850);
+  await layout(393,'V2 second site mobile');
+  await rpc('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await navigate('entreprise.html?preview=20000000-0000-4000-8000-000000000001&custom=1');await until(()=>visible('#custom-site iframe'),'V2 private preview');assert.equal(await visible('#site-form'),false);
+  await evaluate('window.__fixtureAuth("SIGNED_OUT",null)');assert.equal(await evaluate('document.querySelector("#custom-site iframe")===null'),true);
+  await navigate('business.html?custom=1');await until(()=>visible('#work-view'),'V2 customized Business');
+  assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Salon sur mesure');
+  assert.equal(await evaluate('document.querySelector("#work-nav button").dataset.tab'),'requests');
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=resources]")===null'),true);
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=requests]").textContent'),'Mes rendez-vous');
+  await click('#work-nav [data-tab=extensions]');await until(()=>visible('[data-action=extension-add]'),'V2 custom module');
+  await click('[data-action=extension-add]');await evaluate('(()=>{const f=document.querySelector("#extension-form");f.elements.custom_client.value="Client fictif";f.elements.custom_teinte.value="Brun";f.elements.custom_date.value="2026-12-03";f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.business_custom_records.length===1'),'V2 custom record');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 extension refreshed');
+  assert.match(await evaluate('document.getElementById("work-content").textContent'),/Client fictif/);
+  await click('[data-action=extension-edit]');await evaluate('(()=>{const f=document.querySelector("#extension-form");f.elements.custom_teinte.value="Châtain";f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.business_custom_records[0].data.teinte==="Châtain"'),'V2 custom record edit');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 edited record refreshed');
+  const searchExtension=async(value)=>evaluate('(()=>{const el=document.getElementById("work-search");el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await searchExtension('CHATAIN');
+  assert.equal(await visible('[data-action=extension-edit]'),true);
+  await searchExtension('aucune-correspondance');
+  assert.equal(await visible('[data-action=extension-edit]'),false);
+  assert.match(await evaluate('document.getElementById("work-content").textContent'),/Aucune fiche ne correspond/);
+  await searchExtension('');
+  assert.equal(await visible('[data-action=extension-edit]'),true);
+  // 85 additional fictitious records: verify actual page boundaries and return navigation.
+  await evaluate('(()=>{const rows=window.__fixtureRows.business_custom_records,base=rows[0];for(let i=0;i<85;i++)rows.push({...base,id:"30000000-0000-4000-8000-"+String(i+1).padStart(12,"0"),created_at:new Date(Date.UTC(2025,0,1,0,i)).toISOString(),data:{...base.data,client:"Pagination "+i}});})()');
+  await click('#work-refresh');
+  await until(()=>visible('[data-action=extension-next]'),'V2 first page next');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
+  await click('[data-action=extension-next]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 2")'),'V2 second page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
+  await click('[data-action=extension-next]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 3")'),'V2 last page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),6);
+  assert.equal(await visible('[data-action=extension-next]'),false);
+  await click('[data-action=extension-prev]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 2")'),'V2 previous page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
+
+
+  await evaluate('(()=>{const f=document.getElementById("extension-global-form");f.elements.query.value="Pagination 0";f.requestSubmit()})()');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Pagination 0")'),'V2 global search finds older record');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),1);
+  assert.equal(await visible('[data-action=extension-next]'),false);
+  await evaluate('(()=>{const f=document.getElementById("extension-global-form");f.elements.query.value="Pagination";f.requestSubmit()})()');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.querySelectorAll("[data-action=extension-edit]").length===40'),'V2 global search first page');
+  await click('[data-action=extension-next]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 2")'),'V2 global search second page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
+  await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1');await until(()=>visible('#work-view'),'V2 Essentiel company');
+  assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Atelier indépendant');
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=extensions]")===null'),true);
+  assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=ledger]")===null'),true);
+  assert.equal(await evaluate('document.querySelector("#work-nav [aria-current=page]").dataset.tab'),'home');
+  noErrors('V2 custom package isolation');console.log('OK V2 site sandbox, private preview, forbidden markup and per-company plan-safe customization');count++;
+  await navigate('business-admin.html?company=20000000-0000-4000-8000-000000000001');await until(()=>visible('.company-tabs [data-section=site]'),'V2 company detail');await click('.company-tabs [data-section=site]');await until(()=>visible('#custom-site-form'),'V2 importer');
+  const packageData={format:'alizeon-site',schema:1,company:'fixture-alpha',site:{title:'Salon importé',html:'<h1>Salon de test</h1>',css:'h1{color:#333}'}};
+  await evaluate('(()=>{const f=document.querySelector("#custom-site-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(packageData))+'],"site.alizeon.json",{type:"application/json"}));f.elements.package_file.files=dt.files;window.confirm=()=>true;f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.business_site_settings.some(x=>x.custom_site?.title==="Salon importé")'),'V2 saved draft');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 draft refresh');
+  assert.equal(await evaluate('window.__fixtureRows.business_public_sites.some(x=>x.custom_site!=null)'),false);
+  await click('.company-tabs [data-section=business]');await until(()=>visible('#custom-business-form'),'V2 Business editor');
+  await evaluate('(()=>{const f=document.querySelector("#custom-business-form");f.elements.title.value="Espace Alpha personnalisé";f.elements.label_requests.value="Rendez-vous Alpha";f.elements.hide_resources.checked=true;f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.companies[0].business_config?.title==="Espace Alpha personnalisé"'),'V2 saved Business configuration');
+  assert.equal(await evaluate('window.__fixtureRows.companies[1].business_config==null'),true);
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 editor refreshed');
+  const extData={format:'alizeon-extension',schema:1,company:'fixture-alpha',module:{key:'loyalty',title:'Fidélité',fields:[{key:'client',label:'Client',type:'text',required:true},{key:'points',label:'Points',type:'number'}]}};
+  await evaluate('(()=>{const f=document.querySelector("#import-extension-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(extData))+'],"extension.alizeon.json",{type:"application/json"}));f.elements.package_file.files=dt.files;f.requestSubmit()})()');
+  await until(()=>evaluate('window.__fixtureRows.companies[0].business_config?.modules.some(m=>m.key==="loyalty")'),'V2 extension import');
+  assert.equal(await evaluate('window.__fixtureRows.companies[0].business_config.title'),'Espace Alpha personnalisé');
+  noErrors('V2 import and editor');console.log('OK V2 import saves draft only, editor saves target company only');count++;
+
   // Optional independent axe-core audit, installed only in the isolated CI runner.
   if(process.env.AXE_SOURCE){
    const axeSource=fs.readFileSync(process.env.AXE_SOURCE,'utf8');

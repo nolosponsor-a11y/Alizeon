@@ -1,15 +1,18 @@
 'use strict';
 // Deliberately limited to deterministic CI fixtures, not a production restore utility.
 const fs=require('node:fs'), assert=require('node:assert/strict');
-const order=['companies','studio_admins','company_members','studio_settings','studio_clients','studio_prospects','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_resources','business_requests','business_ledger','business_tasks','business_site_settings','business_public_sites','business_site_change_requests','business_site_revisions','alizeon_audit_log'];
-const versioned=["business_site_change_requests","business_public_sites","business_site_settings","studio_clients","company_members","companies","studio_settings","business_catalog","business_contacts","business_requests","business_tasks","business_resources","business_ledger","studio_prospects","studio_sites","studio_subscriptions","studio_finance","studio_planning","studio_support","studio_documents"];
+const order=['companies','studio_admins','company_members','studio_settings','studio_clients','studio_prospects','studio_sites','studio_subscriptions','studio_finance','studio_planning','studio_support','studio_documents','business_catalog','business_contacts','business_resources','business_requests','business_ledger','business_tasks','business_custom_records','business_site_settings','business_public_sites','business_site_change_requests','business_site_revisions','alizeon_audit_log'];
+const versioned=['business_custom_records',"business_site_change_requests","business_public_sites","business_site_settings","studio_clients","company_members","companies","studio_settings","business_catalog","business_contacts","business_requests","business_tasks","business_resources","business_ledger","studio_prospects","studio_sites","studio_subscriptions","studio_finance","studio_planning","studio_support","studio_documents"];
 const audits={companies:'audit_company_change',company_members:'audit_membership_change',studio_subscriptions:'audit_subscription_change',business_site_settings:'audit_site_draft_change',business_public_sites:'audit_publication_change',business_site_change_requests:'audit_site_request_change'};
 function read(file){
  const s=JSON.parse(fs.readFileSync(file,'utf8'));
- assert.equal(s.format,'alizeon-data-export-v2');
+ assert.ok(['alizeon-data-export-v2','alizeon-data-export-v3'].includes(s.format));
+ if(s.format==='alizeon-data-export-v2'&&!Object.hasOwn(s.tables,'business_custom_records'))s.tables.business_custom_records=[];
+ const nullable={companies:['business_config','business_config_previous'],business_site_settings:['custom_site'],business_public_sites:['custom_site'],business_site_revisions:['custom_site']};
+ for(const [table,cols] of Object.entries(nullable))for(const row of s.tables[table])for(const col of cols)if(!Object.hasOwn(row,col))row[col]=null;
  assert.deepEqual(Object.keys(s.tables).sort(),[...order].sort());
  assert.deepEqual(s.tables.companies.map(x=>x.slug).sort(),['ci-source-a','ci-source-b']);
- for(const table of order)assert.ok(Array.isArray(s.tables[table])&&s.tables[table].length>0,'Missing CI fixture: '+table);
+ for(const table of order)assert.ok(Array.isArray(s.tables[table])&&(table==='business_custom_records'||s.tables[table].length>0),'Missing CI fixture: '+table);
  for(const table of versioned)for(const row of s.tables[table]){if(!Object.hasOwn(row,'row_version'))row.row_version=0;assert.ok(Number.isSafeInteger(row.row_version)&&row.row_version>=0,'Invalid row revision: '+table);}
  return s;
 }
@@ -24,16 +27,20 @@ if(mode==='prepare'){
  // Foreign keys, validation and business triggers remain enabled.
  for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' DISABLE TRIGGER '+trigger+';');
  for(const table of versioned)sql.push('ALTER TABLE public.'+table+' DISABLE TRIGGER alizeon_bump_row_version;');
+ sql.push('ALTER TABLE public.business_custom_records DISABLE TRIGGER validate_custom_record;');
  for(const table of order){
   const suffix=table==='studio_settings'?' ON CONFLICT(id) DO UPDATE SET name=excluded.name,client_goal=excluded.client_goal,notes=excluded.notes,row_version=excluded.row_version':'';
   sql.push("INSERT INTO public."+table+" SELECT x.* FROM alizeon_ci_payload p CROSS JOIN LATERAL jsonb_populate_recordset(NULL::public."+table+",p.doc->'"+table+"') x"+suffix+";");
  }
  for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' ENABLE TRIGGER '+trigger+';');
  for(const table of versioned)sql.push('ALTER TABLE public.'+table+' ENABLE TRIGGER alizeon_bump_row_version;');
+ sql.push('ALTER TABLE public.business_custom_records ENABLE TRIGGER validate_custom_record;');
  sql.push('COMMIT;');
  fs.writeFileSync(target,sql.join('\n')+'\n');
 }else if(mode==='legacy-fixture'){
  for(const table of versioned)for(const row of s.tables[table])delete row.row_version;
+ s.format='alizeon-data-export-v2';delete s.tables.business_custom_records;
+ for(const row of s.tables.companies){delete row.business_config;delete row.business_config_previous;}for(const table of ['business_site_settings','business_public_sites','business_site_revisions'])for(const row of s.tables[table])delete row.custom_site;
  fs.writeFileSync(target,JSON.stringify(s));
 }else if(mode==='compare'){
  const t=read(target);

@@ -1,0 +1,39 @@
+{
+  "format": "alizeon-extension",
+  "schema": 1,
+  "company": "salon-demo",
+  "module": {
+    "key": "colorations",
+    "title": "Historique des colorations",
+    "description": "Fiches de suivi personnalisées",
+    "fields": [
+      {
+        "key": "client",
+        "label": "Client",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "teinte",
+        "label": "Teinte",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "type": "date"
+      },
+      {
+        "key": "technique",
+        "label": "Technique",
+        "type": "choice",
+        "options": [
+          "Balayage",
+          "Coloration",
+          "Patine"
+        ]
+      }
+    ]
+  }
+}
