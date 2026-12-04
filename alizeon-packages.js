@@ -38,6 +38,17 @@ function modules(value){
   })};
  });
 }
+function compatibleModules(previous,next){
+ const old=config(previous).modules;
+ for(const m of next.modules){
+  const before=old.find(x=>x.key===m.key);if(!before)continue;
+  for(const f of m.fields){
+   const prior=before.fields.find(x=>x.key===f.key);if(!prior)continue;
+   if(prior.type!==f.type)fail('Le champ « '+f.label+' » change de type : une migration des données est nécessaire.');
+  }
+ }
+ return next;
+}
 function recordData(module,raw,old={}){
  const m=modules([module])[0],values={...old};
  for(const f of m.fields){
@@ -67,7 +78,7 @@ function parse(raw,slug,kind,previous={}){
  if(kind==='alizeon-site'){if(Object.hasOwn(x,'business')||Object.hasOwn(x,'module'))fail('Un site ne peut pas modifier Business.');return site(x.site);}
  if(kind==='alizeon-business'){
   if(Object.hasOwn(x,'site')||Object.hasOwn(x,'module'))fail('Une configuration ne peut pas modifier le site ni importer un module séparé.');
-  if(x.format==='alizeon-business'){return config(x.business);}
+  if(x.format==='alizeon-business'){return compatibleModules(previous,config(x.business));}
   exact(x.business,['title','intro','theme','labels','hidden','order']);
   const old=config(previous),patch=x.business;
   if(Object.hasOwn(patch,'labels')&&!obj(patch.labels))fail('Libellés invalides.');
@@ -76,7 +87,7 @@ function parse(raw,slug,kind,previous={}){
  if(kind==='alizeon-extension'){
   if(Object.hasOwn(x,'site')||Object.hasOwn(x,'business'))fail('Ce fichier doit contenir seulement une extension.');
   const old=config(previous),m=modules([x.module])[0],list=old.modules.map(v=>v.key===m.key?m:v);if(!old.modules.some(v=>v.key===m.key))list.push(m);
-  return config({...old,modules:list});
+  return compatibleModules(old,config({...old,modules:list}));
  }
  fail('Type de fichier inconnu.');
 }
