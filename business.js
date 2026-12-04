@@ -4,7 +4,7 @@ const P=globalThis.AlizeonPackages;
 const A=globalThis.AB,M=globalThis.ABModel,{$,esc,result,btn,heading,tag,kpi,empty,panel,card,info,field,form,money,date,localTime,toLocal,today}=A;
 const content=$('work-content'),nav=$('work-nav'),dialog=$('work-dialog'),dc=$('work-dialog-content'),picker=$('company-picker');
 const params=new URLSearchParams(location.search),activation=params.get('activation')==='1',adminView=params.get('space')==='admin'&&!activation;
-let sb,shell,companies=[],members=[],admin=false,current=null,role=null,data={},tab='home',editing=null,search='',accountId=null,visibleLimit=40,requestOffset=0,requestTotal=0,extensionKey=null;
+let sb,shell,companies=[],members=[],admin=false,current=null,role=null,data={},tab='home',editing=null,search='',accountId=null,visibleLimit=40,requestOffset=0,requestTotal=0,extensionKey=null,extensionOffset=0,extensionMore=false;
 const basic=()=>current?.business_plan==='Essentiel';
 const config=()=>P.config(current?.business_config??{});
 const label=k=>config().labels[k]||(k==='requests'&&basic()?'Messages du site':M.label(current.sector,k));
@@ -17,7 +17,7 @@ const extensions=()=>!locked()&&current?.business_plan==='Premium'?config().modu
 const visible=k=>k==='extensions'?extensions().length>0:allowed(k)&&!config().hidden.includes(k);
 const rows=k=>data[k]||[];
 const nameOf=(k,id)=>rows(k).find(x=>x.id===id)?.name||'—';
-function clear(){companies=[];members=[];current=null;data={};role=null;admin=false;editing=null;tab='home';search='';visibleLimit=40;requestOffset=0;requestTotal=0;extensionKey=null;accountId=null;}
+function clear(){companies=[];members=[];current=null;data={};role=null;admin=false;editing=null;tab='home';search='';visibleLimit=40;requestOffset=0;requestTotal=0;extensionKey=null;extensionOffset=0;extensionMore=false;accountId=null;}
 async function requestPage(cid,offset){
  const page=result(await sb.rpc('business_requests_page',{p_company:cid,p_search:search,p_offset:offset}));
  if(!page||!Array.isArray(page.rows)||page.rows.length>40||!Number.isSafeInteger(page.total)||page.total<0||page.rows.some(x=>x.company_id!==cid))throw Error('Pagination des demandes invalide.');
@@ -39,11 +39,20 @@ async function load(u,valid){
  else if(blockedNow||!M.allowed(c.business_plan,nextTab)||P.config(c.business_config??{}).hidden.includes(nextTab)||nextTab==='ledger'&&r==='staff')nextTab='home';
  const ext=extensionDefs.find(x=>x.key===extensionKey)||extensionDefs[0];
  let offset=nextTab==='requests'?requestOffset:0;
- const pairs=nextTab==='extensions'? [['extensions',result(await sb.from('business_custom_records').select('*').eq('company_id',c.id).eq('module_key',ext.key).order('created_at',{ascending:false}).limit(100))]] : await Promise.all(M.loadPlan(c.business_plan,r,nextTab,blockedNow).map(async({key,table,columns})=>[key,key==='requests'&&nextTab==='requests'?await requestPage(c.id,offset):key==='publicSite'?result(await sb.from(table).select(columns).eq('company_id',c.id)):await A.all(sb,table,'id',c.id,columns)]));
+ let extOffset=nextTab==='extensions'&&c.id===current?.id&&ext?.key===extensionKey?extensionOffset:0;
+ const extensionPageRows=async at=>result(await sb.from('business_custom_records').select('*').eq('company_id',c.id).eq('module_key',ext.key).order('created_at',{ascending:false}).order('id',{ascending:false}).range(at,at+40));
+ const pairs=nextTab==='extensions'? [['extensions',await extensionPageRows(extOffset)]] : await Promise.all(M.loadPlan(c.business_plan,r,nextTab,blockedNow).map(async({key,table,columns})=>[key,key==='requests'&&nextTab==='requests'?await requestPage(c.id,offset):key==='publicSite'?result(await sb.from(table).select(columns).eq('company_id',c.id)):await A.all(sb,table,'id',c.id,columns)]));
  if(!valid())return;
  const pagePair=nextTab==='requests'?pairs.find(x=>x[0]==='requests'):null;
  let total=0;if(pagePair){if(offset>=pagePair[1].total&&offset>0){offset=Math.max(0,Math.floor((pagePair[1].total-1)/40)*40);pagePair[1]=await requestPage(c.id,offset);}total=pagePair[1].total;pagePair[1]=pagePair[1].rows;}
  if(!valid())return;
+ let extMore=false;
+ if(nextTab==='extensions'){
+  while(!pairs[0][1].length&&extOffset>0){extOffset=Math.max(0,extOffset-40);pairs[0][1]=await extensionPageRows(extOffset);if(!valid())return;}
+  extMore=pairs[0][1].length>40;pairs[0][1]=pairs[0][1].slice(0,40);
+ }
+ if(!valid())return;
+ extensionOffset=extOffset;extensionMore=extMore;
  accountId=u.id;companies=eligible;members=ms;admin=isAdmin;current=c;role=r;tab=nextTab;data=Object.fromEntries(pairs);requestOffset=offset;requestTotal=total;extensionKey=ext?.key??null;
  if(c.business_plan==='Essentiel'&&data.requests)data.requests=data.requests.filter(x=>x.kind==='other'&&x.details?.source==='public_site'&&!x.starts_at&&!x.ends_at&&x.amount_cents==null&&!x.contact_id&&!x.catalog_id&&!x.resource_id);
  globalThis.AlizeonUX?.write((adminView?'preview-company:':'business-company:')+u.id,c.id);globalThis.AlizeonUX?.write('business-tab:'+u.id+':'+c.id,tab);
@@ -109,7 +118,7 @@ function extensionPage(){
  const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
  const query=normalize(search.trim()),list=all.filter(x=>!query||m.fields.some(f=>normalize(x.data?.[f.key]).includes(query)));
  const searchBox='<label>Rechercher une fiche<input type="search" id="work-search" value="'+esc(search)+'" placeholder="Rechercher dans les champs…"></label>';
- return heading(m.title,m.description||'Fiches personnalisées pour votre entreprise.',canWrite()?btn('Ajouter une fiche','extension-add','',true):'')+panel('Vos extensions',menu+searchBox+info(list.length+' fiche(s) trouvée(s) sur '+all.length+' chargée(s). Recherche limitée aux 100 fiches les plus récentes. Les données restent conservées si une extension est masquée.'))+panel('Fiches',list.map(x=>card(x.archived?'Fiche archivée':'Fiche métier',m.fields.map(f=>info(f.label+' : '+(x.data?.[f.key]??'—'))).join(''),canWrite()?btn('Modifier','extension-edit',x.id):'')).join('')||empty(query?'Aucune fiche ne correspond à la recherche.':'Aucune fiche.'));
+ return heading(m.title,m.description||'Fiches personnalisées pour votre entreprise.',canWrite()?btn('Ajouter une fiche','extension-add','',true):'')+panel('Vos extensions',menu+searchBox+info(list.length+' fiche(s) trouvée(s) sur '+all.length+' chargée(s). Recherche limitée à cette page de 40 fiches. Les données restent conservées si une extension est masquée.'))+panel('Fiches',list.map(x=>card(x.archived?'Fiche archivée':'Fiche métier',m.fields.map(f=>info(f.label+' : '+(x.data?.[f.key]??'—'))).join(''),canWrite()?btn('Modifier','extension-edit',x.id):'')).join('')||empty(query?'Aucune fiche ne correspond à la recherche.':'Aucune fiche.'))+'<div class="work-actions">'+(extensionOffset>0?btn('Précédent','extension-prev'):'')+info('Page '+(Math.floor(extensionOffset/40)+1))+(extensionMore?btn('Suivant','extension-next'):'')+'</div>';
 }
 function openExtension(id=''){
  if(!canWrite()||tab!=='extensions'||!visible('extensions'))return;
@@ -131,7 +140,7 @@ async function saveExtension(edit,raw,u,valid){
  if(edit.id)await A.updateVersioned(q.update(payload).eq('company_id',cid).eq('module_key',edit.module).eq('id',edit.id),old);
  else await A.writeResult(()=>q.insert({...payload,company_id:cid,module_key:edit.module}).select('id').single());
 }
-function go(k){if(!visible(k)||k==='ledger'&&role==='staff'||shell.busy()||k===tab)return;tab=k;search='';visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Rubrique chargée.',true,false,false);window.scrollTo(0,0);}
+function go(k){if(!visible(k)||k==='ledger'&&role==='staff'||shell.busy()||k===tab)return;tab=k;search='';extensionOffset=0;visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Rubrique chargée.',true,false,false);window.scrollTo(0,0);}
 function open(k,id=''){if(!visible(k)||!canWrite()||!M.tables[k]||k==='requests'&&basic()&&!id)return;const x=id?rows(k).find(r=>r.id===id):{};if(!x)return;editing={k,id};dc.innerHTML='<div class="dialog-top"><h2>'+esc(id?'Modifier':'Ajouter')+'</h2>'+btn('Fermer','close')+'</div>'+form(fields(k,x));dialog.showModal();}
 async function checkWrite(u,cid,k,valid){
  const c=result(await sb.from('companies').select('id,status,business_plan,sector,stripe_test_managed,stripe_test_status,stripe_test_paid,stripe_test_plan,stripe_test_period_end').eq('id',cid).maybeSingle());
@@ -154,12 +163,12 @@ async function save(k,id,raw,u,valid){
  if(id)await A.updateVersioned(q.update(p).eq('id',id).eq('company_id',cid),old);
  else await A.writeResult(()=>q.insert({...p,company_id:cid}).select('id').single());
 }
-function act(e){const b=e.target.closest('button[data-action]');if(!b||shell.busy()||!current)return;const {action,id}=b.dataset;if(action==='more-rows'){visibleLimit+=40;render();return;}if(tab==='requests'&&['request-prev','request-next'].includes(action)){requestOffset=Math.max(0,requestOffset+(action==='request-next'?40:-40));shell.run(async()=>{},'Page chargée.',true,false,false);return;}if(action==='extension-add'){openExtension();return;}if(action==='extension-edit'){openExtension(id);return;}if(action==='go')go(id);if(action==='add')open(tab);if(action==='edit')open(tab,id);if(action==='close'){dialog.close();editing=null;}
+function act(e){const b=e.target.closest('button[data-action]');if(!b||shell.busy()||!current)return;const {action,id}=b.dataset;if(action==='more-rows'){visibleLimit+=40;render();return;}if(tab==='requests'&&['request-prev','request-next'].includes(action)){requestOffset=Math.max(0,requestOffset+(action==='request-next'?40:-40));shell.run(async()=>{},'Page chargée.',true,false,false);return;}if(tab==='extensions'&&['extension-prev','extension-next'].includes(action)){if(action==='extension-next'&&!extensionMore)return;extensionOffset=Math.max(0,extensionOffset+(action==='extension-next'?40:-40));search='';shell.run(async()=>{},'Page chargée.',true,false,false);return;}if(action==='extension-add'){openExtension();return;}if(action==='extension-edit'){openExtension(id);return;}if(action==='go')go(id);if(action==='add')open(tab);if(action==='edit')open(tab,id);if(action==='close'){dialog.close();editing=null;}
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)go(b.dataset.tab);});
-picker.addEventListener('change',()=>{if(shell.busy()||!shell.active())return;const c=companies.find(c=>c.id===picker.value);if(!c)return;current=c;data={};extensionKey=null;tab=globalThis.AlizeonUX?.read('business-tab:'+accountId+':'+c.id)||'home';search='';visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Entreprise chargée.',true,false,false);});
+picker.addEventListener('change',()=>{if(shell.busy()||!shell.active())return;const c=companies.find(c=>c.id===picker.value);if(!c)return;current=c;data={};extensionKey=null;extensionOffset=0;extensionMore=false;tab=globalThis.AlizeonUX?.read('business-tab:'+accountId+':'+c.id)||'home';search='';visibleLimit=40;requestOffset=0;requestTotal=0;content.replaceChildren();shell.run(async()=>{},'Entreprise chargée.',true,false,false);});
 content.addEventListener('click',act);dc.addEventListener('click',act);
-content.addEventListener('change',e=>{if(e.target.id==='extension-select'&&!shell.busy()&&extensions().some(x=>x.key===e.target.value)){extensionKey=e.target.value;search='';shell.run(async()=>{},'Extension chargée.',true,false,false);}});
+content.addEventListener('change',e=>{if(e.target.id==='extension-select'&&!shell.busy()&&extensions().some(x=>x.key===e.target.value)){extensionKey=e.target.value;extensionOffset=0;search='';shell.run(async()=>{},'Extension chargée.',true,false,false);}});
 content.addEventListener('input',e=>{if(e.target.id==='work-search'&&tab!=='requests'&&!shell.busy()){search=e.target.value;visibleLimit=40;render();$('work-search')?.focus();}});
 dc.addEventListener('submit',e=>{e.preventDefault();if(editing?.k==='extensions'&&e.target.id==='extension-form'&&!shell.busy()&&canWrite()){const edit={...editing},raw=Object.fromEntries(new FormData(e.target));shell.run((u,valid)=>saveExtension(edit,raw,u,valid),'Fiche sauvegardée.',true,true);return;}if(!editing||e.target.id!=='work-form'||shell.busy()||!canWrite())return;const {k,id}=editing,raw=Object.fromEntries(new FormData(e.target));shell.run((u,valid)=>save(k,id,raw,u,valid),'Fiche sauvegardée.',true,true);});
 content.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='request-search-form'&&tab==='requests'&&!shell.busy()){search=String(new FormData(e.target).get('query')||'').trim();requestOffset=0;shell.run(async()=>{},'Recherche terminée.',true,false,false);return;}if(e.target.id!=='site-change'||shell.busy()||admin||!['owner','manager'].includes(role))return;const message=String(new FormData(e.target).get('message')||'').trim();if(message.length<5||message.length>1500){A.status('Votre demande doit contenir 5 à 1500 caractères.',true);return;}shell.run(async (u,valid)=>{const cid=current.id;await checkWrite(u,cid,'site',valid);await A.writeResult(()=>sb.from('business_site_change_requests').insert({company_id:cid,message}));},'Demande envoyée à Alizéon.');});
