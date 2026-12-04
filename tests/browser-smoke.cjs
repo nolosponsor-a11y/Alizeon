@@ -391,6 +391,15 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
 
 
+  await evaluate('(()=>{const f=document.getElementById("extension-global-form");f.elements.query.value="Pagination 0";f.requestSubmit()})()');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Pagination 0")'),'V2 global search finds older record');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),1);
+  assert.equal(await visible('[data-action=extension-next]'),false);
+  await evaluate('(()=>{const f=document.getElementById("extension-global-form");f.elements.query.value="Pagination";f.requestSubmit()})()');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.querySelectorAll("[data-action=extension-edit]").length===40'),'V2 global search first page');
+  await click('[data-action=extension-next]');
+  await until(()=>evaluate('!document.getElementById("work-refresh").disabled && document.getElementById("work-content").textContent.includes("Page 2")'),'V2 global search second page');
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=extension-edit]").length'),40);
   await navigate('business.html?company=20000000-0000-4000-8000-000000000002&custom=1');await until(()=>visible('#work-view'),'V2 Essentiel company');
   assert.equal(await evaluate('document.getElementById("work-name").textContent'),'Atelier indépendant');
   assert.equal(await evaluate('document.querySelector("#work-nav [data-tab=extensions]")===null'),true);
