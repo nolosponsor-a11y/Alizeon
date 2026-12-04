@@ -403,6 +403,15 @@ BEGIN
  IF (SELECT count(*) FROM public.business_custom_records WHERE company_id=cid)<>2 THEN RAISE EXCEPTION 'Disabled extension lost data'; END IF;
  UPDATE public.companies SET business_config=original WHERE id=cid;
  EXECUTE 'SET LOCAL ROLE authenticated';
+ IF (SELECT count(*) FROM public.business_custom_records WHERE company_id=cid)<>2 THEN RAISE EXCEPTION 'Restored extension missing data before downgrade'; END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.companies SET business_plan='Pro' WHERE id=cid;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ IF EXISTS(SELECT 1 FROM public.business_custom_records WHERE company_id=cid) THEN RAISE EXCEPTION 'Downgraded company can read Premium records'; END IF;
+ EXECUTE 'RESET ROLE';
+ IF (SELECT count(*) FROM public.business_custom_records WHERE company_id=cid)<>2 THEN RAISE EXCEPTION 'Downgrade lost custom data'; END IF;
+ UPDATE public.companies SET business_plan='Premium' WHERE id=cid;
+ EXECUTE 'SET LOCAL ROLE authenticated';
  IF (SELECT count(*) FROM public.business_custom_records WHERE company_id=cid)<>2 THEN RAISE EXCEPTION 'Restored extension missing data'; END IF;
  EXECUTE 'RESET ROLE';
  EXECUTE 'SET LOCAL ROLE anon';blocked:=false;
