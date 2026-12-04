@@ -46,3 +46,16 @@ console.log('OK non-destructive Business patch and standalone module import');
 for(const target of [undefined,null,123,true])assert.throws(()=>P.parse(JSON.stringify({...pkg,company:target}),target,'alizeon-site'));
 assert.throws(()=>P.recordData(moduleDef,{client:'F',date:'0000-01-01'}));
 console.log('OK strict company target and supported calendar year');
+
+(async()=>{
+ const raw=JSON.stringify(pkg),original=zip(raw),localExtra=Buffer.from([0xfe,0xca,0,0]),centralExtra=Buffer.from([0xfd,0xca,0,0]),comment=Buffer.from('test');
+ const e=original.subarray(original.length-22),start=e.readUInt32LE(16);
+ const local=Buffer.from(original.subarray(0,42)),central=Buffer.from(original.subarray(start,start+58)),end=Buffer.from(e);
+ local.writeUInt16LE(localExtra.length,28);central.writeUInt16LE(centralExtra.length,30);central.writeUInt16LE(comment.length,32);
+ end.writeUInt32LE(start+localExtra.length,16);end.writeUInt32LE(58+centralExtra.length+comment.length,12);
+ const archive=Buffer.concat([local,localExtra,original.subarray(42,start),central,centralExtra,comment,end]);
+ assert.deepEqual(await P.readFile(new Blob([archive]),slug,'alizeon-site'),pkg.site);
+ const corrupt=Buffer.from(archive);corrupt.writeUInt16LE(65535,28);
+ await assert.rejects(()=>P.readFile(new Blob([corrupt]),slug,'alizeon-site'));
+ console.log('OK ZIP extra fields and bounded entry comment');
+})().catch(e=>{console.error(e);process.exitCode=1;});
