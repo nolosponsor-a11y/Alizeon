@@ -45,6 +45,8 @@ function compatibleModules(previous,next){
   for(const f of m.fields){
    const prior=before.fields.find(x=>x.key===f.key);if(!prior)continue;
    if(prior.type!==f.type)fail('Le champ « '+f.label+' » change de type : une migration des données est nécessaire.');
+   if(prior.type==='choice'&&prior.options.some(option=>!f.options.includes(option)))fail('Le champ « '+f.label+' » perd des choix : une migration des données est nécessaire.');
+   if(!prior.required&&f.required)fail('Le champ « '+f.label+' » devient obligatoire : une migration des données est nécessaire.');
   }
  }
  return next;
