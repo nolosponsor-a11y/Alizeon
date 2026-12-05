@@ -66,3 +66,16 @@ assert.throws(()=>P.parse(JSON.stringify({format:'alizeon-business',schema:1,com
 const compatible={...moduleDef,title:'Nouveau titre',fields:[...moduleDef.fields,{key:'note',label:'Note',type:'text'}]};
 assert.equal(P.parse(JSON.stringify({...ext,module:compatible}),slug,'alizeon-extension',prev).modules[0].fields.length,5);
 console.log('OK incompatible type changes rejected, compatible additions accepted');
+
+// Explicit null must not be silently treated as a valid boolean.
+for(const required of [null,0,'true',{}])assert.throws(()=>P.modules([{...moduleDef,fields:[{key:'test',label:'Test',type:'text',required}]}]),/Type de champ invalide/);
+assert.equal(P.modules([{...moduleDef,fields:[{key:'test',label:'Test',type:'text'}]}])[0].fields[0].required,false);
+// Count the complete normalized site including optional height settings.
+const largeSite={title:'Test',html:'é'.repeat(270000),css:''};
+// Use multibyte content to exercise the byte limit independently of character limits.
+largeSite.html='é'.repeat(270000);largeSite.css='x'.repeat(59980);
+const targetBytes=599990;const actual=new TextEncoder().encode(JSON.stringify(largeSite)).length;
+largeSite.css=largeSite.css.slice(0,largeSite.css.length-(actual-targetBytes));
+assert.doesNotThrow(()=>P.site(largeSite));
+assert.throws(()=>P.site({...largeSite,height:{desktop:1000,mobile:800}}),/600 Ko/);
+console.log('OK strict required flags and complete site size limit');
