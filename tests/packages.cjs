@@ -79,3 +79,14 @@ largeSite.css=largeSite.css.slice(0,largeSite.css.length-(actual-targetBytes));
 assert.doesNotThrow(()=>P.site(largeSite));
 assert.throws(()=>P.site({...largeSite,height:{desktop:1000,mobile:800}}),/600 Ko/);
 console.log('OK strict required flags and complete site size limit');
+
+// Existing records must remain editable after compatible module imports.
+const changedChoices={...moduleDef,fields:moduleDef.fields.map(f=>f.key==='shade'?{...f,options:['A']}:f)};
+const changedRequired={...moduleDef,fields:moduleDef.fields.map(f=>f.key==='amount'?{...f,required:true}:f)};
+for(const definition of [changedChoices,changedRequired]){
+ assert.throws(()=>P.parse(JSON.stringify({...ext,module:definition}),slug,'alizeon-extension',prev),/migration/);
+ assert.throws(()=>P.parse(JSON.stringify({format:'alizeon-business',schema:1,company:slug,business:{modules:[definition]}}),slug,'alizeon-business',prev),/migration/);
+}
+const expandedChoices={...moduleDef,fields:moduleDef.fields.map(f=>f.key==='shade'?{...f,options:['A','B','C']}:f)};
+assert.equal(P.parse(JSON.stringify({...ext,module:expandedChoices}),slug,'alizeon-extension',prev).modules[0].fields.find(f=>f.key==='shade').options.length,3);
+console.log('OK incompatible choice removal and required-field changes rejected');
