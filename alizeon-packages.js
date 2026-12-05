@@ -28,7 +28,7 @@ function modules(value){
   return {key:id,title:str(m.title,80,1).trim(),description:str(m.description??'',500).trim(),fields:m.fields.map(f=>{
    exact(f,['key','label','type','required','options']);const k=key(f.key);
    if(fields.has(k))fail('Champ en double.');fields.add(k);
-   if(!['text','number','date','choice'].includes(f.type)||typeof (f.required??false)!=='boolean')fail('Type de champ invalide.');
+   if(!['text','number','date','choice'].includes(f.type)||(Object.hasOwn(f,'required')&&typeof f.required!=='boolean'))fail('Type de champ invalide.');
    const result={key:k,label:str(f.label,80,1).trim(),type:f.type,required:f.required??false};
    if(f.type==='choice'){
     if(!Array.isArray(f.options)||f.options.length<1||f.options.length>15)fail('Choix invalides.');
@@ -66,8 +66,7 @@ function site(x){
  exact(x,['title','html','css','height']);
  const title=str(x.title,150,1).trim(),html=str(x.html,480000,1),css=str(x.css,60000);
  if(/[<]/.test(css)||/@import\b/i.test(css))fail('CSS non autonome : import externe ou balise interdite.');
- if(new TextEncoder().encode(JSON.stringify({title,html,css})).length>LIMIT)fail('Site trop volumineux (600 Ko maximum).');
- const result={title,html,css};if(Object.hasOwn(x,'height')){exact(x.height,['desktop','mobile']);for(const key of ['desktop','mobile'])if(!Number.isInteger(x.height[key])||x.height[key]<480||x.height[key]>6000)fail('Hauteur du site invalide.');result.height={...x.height};}return result;
+ const result={title,html,css};if(Object.hasOwn(x,'height')){exact(x.height,['desktop','mobile']);for(const key of ['desktop','mobile'])if(!Number.isInteger(x.height[key])||x.height[key]<480||x.height[key]>6000)fail('Hauteur du site invalide.');result.height={...x.height};}if(new TextEncoder().encode(JSON.stringify(result)).length>LIMIT)fail('Site trop volumineux (600 Ko maximum).');return result;
 }
 function parse(raw,slug,kind,previous={}){
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>LIMIT+10000)fail('Fichier trop volumineux.');
