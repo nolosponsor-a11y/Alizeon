@@ -31,5 +31,9 @@ INSERT INTO public.business_public_sites(company_id,slug,title,published,logo_im
 INSERT INTO public.business_site_change_requests(company_id,created_by,message) VALUES('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','Demande de changement fictive');
 INSERT INTO public.business_site_revisions(company_id,snapshot) VALUES('20000000-0000-4000-8000-000000000001','{"headline":"Ancien titre fictif"}');
 UPDATE public.companies SET business_config='{"modules":[{"key":"service_history","title":"Historique fictif","fields":[{"key":"client","label":"Client","type":"text","required":true},{"key":"price","label":"Montant","type":"number"},{"key":"date","label":"Date","type":"date"},{"key":"type","label":"Type","type":"choice","options":["A","B"]}]}]}' WHERE id='20000000-0000-4000-8000-000000000001';
+-- A retired field must retain its type through backup and restoration.
+UPDATE public.companies SET business_config=jsonb_insert(business_config,'{modules,0,fields,0}',
+ '{"key":"retired","label":"Historique","type":"text"}') WHERE slug='ci-source-a';
+UPDATE public.companies SET business_config=business_config #- '{modules,0,fields,0}' WHERE slug='ci-source-a';
 INSERT INTO public.business_custom_records(company_id,module_key,data) VALUES('20000000-0000-4000-8000-000000000001','service_history','{"client":"Fictif","price":25,"date":"2026-12-02","type":"A"}');
 COMMIT;

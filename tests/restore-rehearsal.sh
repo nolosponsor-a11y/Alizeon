@@ -35,6 +35,9 @@ echo "OK restored RLS, triggers and excluded data"
 db alizeon_ci_restore -q < tests/restore-integration.sql
 echo 'OK isolated business integration and load scenarios'
 
+db alizeon_ci_restore -q < tests/module-evolution.sql
+source tests/module-concurrency.sh
+
 # Two independent authenticated connections competing for the same revision.
 # The restored database is disposable, and no credentials for a remote DB exist here.
 fixture_id='40000000-0000-4000-8000-000000000001'

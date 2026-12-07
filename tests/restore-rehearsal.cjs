@@ -10,6 +10,14 @@ function read(file){
  if(s.format==='alizeon-data-export-v2'&&!Object.hasOwn(s.tables,'business_custom_records'))s.tables.business_custom_records=[];
  const nullable={companies:['business_config','business_config_previous'],business_site_settings:['custom_site'],business_public_sites:['custom_site'],business_site_revisions:['custom_site']};
  for(const [table,cols] of Object.entries(nullable))for(const row of s.tables[table])for(const col of cols)if(!Object.hasOwn(row,col))row[col]=null;
+ for(const company of s.tables.companies){
+  if(Object.hasOwn(company,'business_field_types'))continue;
+  const types={};
+  for(const config of [company.business_config_previous,company.business_config]){
+   for(const module of config?.modules??[])for(const field of module.fields)types[module.key+'.'+field.key]=field.type;
+  }
+  company.business_field_types=types;
+ }
  assert.deepEqual(Object.keys(s.tables).sort(),[...order].sort());
  assert.deepEqual(s.tables.companies.map(x=>x.slug).sort(),['ci-source-a','ci-source-b']);
  for(const table of order)assert.ok(Array.isArray(s.tables[table])&&(table==='business_custom_records'||s.tables[table].length>0),'Missing CI fixture: '+table);
@@ -27,6 +35,7 @@ if(mode==='prepare'){
  // Foreign keys, validation and business triggers remain enabled.
  for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' DISABLE TRIGGER '+trigger+';');
  for(const table of versioned)sql.push('ALTER TABLE public.'+table+' DISABLE TRIGGER alizeon_bump_row_version;');
+ sql.push('ALTER TABLE public.companies DISABLE TRIGGER validate_module_evolution;');
  sql.push('ALTER TABLE public.business_custom_records DISABLE TRIGGER validate_custom_record;');
  for(const table of order){
   const suffix=table==='studio_settings'?' ON CONFLICT(id) DO UPDATE SET name=excluded.name,client_goal=excluded.client_goal,notes=excluded.notes,row_version=excluded.row_version':'';
@@ -34,13 +43,14 @@ if(mode==='prepare'){
  }
  for(const [table,trigger] of Object.entries(audits))sql.push('ALTER TABLE public.'+table+' ENABLE TRIGGER '+trigger+';');
  for(const table of versioned)sql.push('ALTER TABLE public.'+table+' ENABLE TRIGGER alizeon_bump_row_version;');
+ sql.push('ALTER TABLE public.companies ENABLE TRIGGER validate_module_evolution;');
  sql.push('ALTER TABLE public.business_custom_records ENABLE TRIGGER validate_custom_record;');
  sql.push('COMMIT;');
  fs.writeFileSync(target,sql.join('\n')+'\n');
 }else if(mode==='legacy-fixture'){
  for(const table of versioned)for(const row of s.tables[table])delete row.row_version;
  s.format='alizeon-data-export-v2';delete s.tables.business_custom_records;
- for(const row of s.tables.companies){delete row.business_config;delete row.business_config_previous;}for(const table of ['business_site_settings','business_public_sites','business_site_revisions'])for(const row of s.tables[table])delete row.custom_site;
+ for(const row of s.tables.companies){delete row.business_config;delete row.business_config_previous;delete row.business_field_types;}for(const table of ['business_site_settings','business_public_sites','business_site_revisions'])for(const row of s.tables[table])delete row.custom_site;
  fs.writeFileSync(target,JSON.stringify(s));
 }else if(mode==='compare'){
  const t=read(target);
