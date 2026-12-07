@@ -17,3 +17,7 @@ Décision de Loan le 7 décembre 2026 : revenir à la vente de sites pour entrep
 5. Réécrire les textes commerciaux après recette des fonctions. Les trois prix restent inchangés. Conditions de support et volumes de modifications à confirmer avant vente.
 
 Le site de prévisualisation annonce les offres comme **en préparation** et nomme la fidélité **en développement**. Les trois plans techniques Essentiel/Pro/Premium et la facturation test ne sont pas réassignés tant que le parcours et la fidélité n'ont pas été conçus et testés dans un environnement isolé. `main` et la base Supabase existante restent inchangés.
+
+## Simplification visible en cours
+
+La page d'accueil Business privilégie désormais les demandes de rendez-vous et l'état du site. Essentiel garde l'accès aux prestations nécessaires à la vitrine. Pro garde les clients et les anciens outils de planning/tâches sous « Autres outils » pour ne pas effacer l'historique ; Premium garde les outils avancés en navigation principale. Cette réduction de navigation n'est pas une modification des permissions SQL et ne transforme pas les anciens outils Pro en système de fidélité. Le programme de fidélité reste à construire et à tester avant une refonte complète ou une vente.

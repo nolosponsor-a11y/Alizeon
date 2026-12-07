@@ -100,6 +100,14 @@ async function main(){
    await evaluate('window.__fixtureRows.business_requests=window.__fixtureRows.business_requests.filter(r=>!r.id.startsWith("page-"))');await evaluate('(()=>{const f=document.querySelector("#request-search-form");f.elements.query.value="";f.requestSubmit()})()');await until(ready,'restore fixture list');await queries();
    await tab('site');q=await queries();assert.ok(q.some(x=>x.table==='business_site_change_requests'));assert.ok(!q.some(x=>x.table==='business_requests'));assert.match(await text(),/Modification Alpha/);assert.doesNotMatch(await text(),/Modification Beta/);
    await evaluate('(()=>{const p=document.getElementById("company-picker");p.value="20000000-0000-4000-8000-000000000002";p.dispatchEvent(new Event("change",{bubbles:true}))})()');await until(ready,'switch company');assert.match(await text(),/Message Beta/);assert.doesNotMatch(await text(),/Alpha/);assert.equal(await evaluate('!!document.querySelector("#work-nav [data-tab=ledger]")'),false);
+   await evaluate('window.__fixtureRows.companies[0].business_plan="Pro"');
+   await evaluate('(()=>{const p=document.getElementById("company-picker");p.value="20000000-0000-4000-8000-000000000001";p.dispatchEvent(new Event("change",{bubbles:true}))})()');await until(ready,'Pro product navigation');
+   assert.ok(await evaluate('!!document.querySelector("#work-nav [data-tab=contacts]")&&!!document.querySelector("#work-nav .legacy-tools [data-tab=tasks]")'));
+   assert.equal(await evaluate('document.querySelector("#work-nav .legacy-tools").open'),false);
+   await evaluate('document.querySelector("#work-nav .legacy-tools summary").click()');await tab('tasks');assert.match(await text(),/Tâche Alpha/);
+   await evaluate('window.__fixtureRows.companies[0].business_plan="Premium"');await click('#work-refresh');await until(ready,'Premium product navigation');
+   assert.ok(await evaluate('!!document.querySelector("#work-nav > [data-tab=tasks]")'));
+   assert.equal(await evaluate('window.__fixtureRows.business_tasks.find(x=>x.id==="t1").label'),'Tâche Alpha');
    noErrors(label+' private Business');console.log('OK '+label+' private Business module navigation and company switching (mock backend)');count++;
    await navigate('notifications.html?space=business&company=20000000-0000-4000-8000-000000000001');await until(()=>visible('#notify-view'),'Business notifications');
    assert.match(await evaluate('document.getElementById("notify-list").textContent'),/Demande Alpha/);assert.doesNotMatch(await evaluate('document.getElementById("notify-list").textContent'),/Message Beta/);
