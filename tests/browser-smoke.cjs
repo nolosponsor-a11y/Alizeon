@@ -421,6 +421,24 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   await evaluate('(()=>{const f=document.querySelector("#import-extension-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(extData))+'],"extension.alizeon.json",{type:"application/json"}));f.elements.package_file.files=dt.files;f.requestSubmit()})()');
   await until(()=>evaluate('window.__fixtureRows.companies[0].business_config?.modules.some(m=>m.key==="loyalty")'),'V2 extension import');
   assert.equal(await evaluate('window.__fixtureRows.companies[0].business_config.title'),'Espace Alpha personnalisé');
+  async function importConfig(format,business,accept){
+   await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 importer ready');
+   const file=JSON.stringify({format,business,company:'fixture-alpha',schema:1});
+   await evaluate('(()=>{const f=document.querySelector("#import-business-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(file)+'],"config.json"));f.elements.package_file.files=dt.files;window.__lastPrompt=null;window.confirm=text=>{window.__lastPrompt=text;return '+JSON.stringify(accept)+'};f.requestSubmit()})()');
+   await until(()=>evaluate('window.__lastPrompt!==null&&!document.getElementById("work-refresh").disabled'),'V2 import decision');
+   return evaluate('window.__lastPrompt');
+  }
+  assert.match(await importConfig('alizeon-business',{title:'Nouveau'},false),/Remplacer.*Fidélité/);
+  assert.equal(await evaluate('document.querySelector("#work-status").textContent'),'Opération annulée.');
+  assert.equal(await evaluate('document.querySelector("#work-status").classList.contains("error")'),false);
+  assert.equal(await evaluate('window.__fixtureRows.companies[0].business_config.title'),'Espace Alpha personnalisé');
+  assert.match(await importConfig('alizeon-business-patch',{intro:'Nouveau message'},true),/conserver ses modules/);
+  assert.ok(await evaluate('window.__fixtureRows.companies[0].business_config.modules.some(m=>m.key==="loyalty")'));
+  await importConfig('alizeon-business',{title:'Nouveau'},true);
+  assert.equal(await evaluate('window.__fixtureRows.companies[0].business_config.modules.length'),0);
+  await click('[data-action=restore-business-config]');
+  await until(()=>evaluate('window.__fixtureRows.companies[0].business_config.intro==="Nouveau message"'),'V2 restoration');
+  assert.ok(await evaluate('window.__fixtureRows.companies[0].business_config.modules.some(m=>m.key==="loyalty")'));
   noErrors('V2 import and editor');console.log('OK V2 import saves draft only, editor saves target company only');count++;
 
   // Optional independent axe-core audit, installed only in the isolated CI runner.

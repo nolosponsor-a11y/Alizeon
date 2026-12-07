@@ -70,9 +70,13 @@ function site(x){
  if(/[<]/.test(css)||/@import\b/i.test(css))fail('CSS non autonome : import externe ou balise interdite.');
  const result={title,html,css};if(Object.hasOwn(x,'height')){exact(x.height,['desktop','mobile']);for(const key of ['desktop','mobile'])if(!Number.isInteger(x.height[key])||x.height[key]<480||x.height[key]>6000)fail('Hauteur du site invalide.');result.height={...x.height};}if(new TextEncoder().encode(JSON.stringify(result)).length>LIMIT)fail('Site trop volumineux (600 Ko maximum).');return result;
 }
-function parse(raw,slug,kind,previous={}){
+function decodePackage(raw,slug,kind,previous){
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>LIMIT+10000)fail('Fichier trop volumineux.');
  let x;try{x=JSON.parse(raw)}catch{fail('JSON illisible.');}
+ return {format:x?.format,value:validatePackage(x,slug,kind,previous)};
+}
+function parse(raw,slug,kind,previous={}){return decodePackage(raw,slug,kind,previous).value;}
+function validatePackage(x,slug,kind,previous){
  exact(x,['format','schema','company','site','business','module']);
  if((x.format!==kind&&!(kind==='alizeon-business'&&x.format==='alizeon-business-patch'))||x.schema!==1)fail('Format ou version incompatible.');
  target(x.company,slug);
@@ -147,11 +151,12 @@ async function unzip(bytes){
  if(output.length!==length||crc32(output)!==crc)fail('Intégrité ZIP invalide.');
  return decode(output);
 }
-async function readFile(file,slug,kind,previous={}){
+async function readImport(file,slug,kind,previous={}){
  if(!file||file.size<1||file.size>LIMIT+10000)fail('Fichier Alizéon de 610 Ko maximum requis.');
  const bytes=new Uint8Array(await file.arrayBuffer());let raw;
- try{raw=bytes[0]===80&&bytes[1]===75?await unzip(bytes):new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){if(e instanceof RangeError)fail('ZIP tronqué.');throw e;}
- return parse(raw,slug,kind,previous);
+ try{raw=bytes[0]===80&&bytes[1]===75?await unzip(bytes):new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){if(e instanceof RangeError)fail('ZIP tronqué.');if(e instanceof TypeError)fail('Fichier illisible. Vérifiez le ZIP ou utilisez un JSON encodé en UTF-8.');throw e;}
+ return decodePackage(raw,slug,kind,previous);
 }
-root.AlizeonPackages={parse,site,config,visible,documentFor,frame,readFile,keys,crc32,modules,recordData};
+async function readFile(file,slug,kind,previous={}){return (await readImport(file,slug,kind,previous)).value;}
+root.AlizeonPackages={parse,site,config,visible,documentFor,frame,readFile,readImport,keys,crc32,modules,recordData};
 })(globalThis);
