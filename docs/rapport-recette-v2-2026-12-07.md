@@ -35,6 +35,12 @@ Le moteur de recherche conserve l’ordre par date puis identifiant, les champs 
 
 La comparaison des migrations sur le projet Supabase existant a trouvé la dernière migration appliquée à `20261202101716`. Les deux migrations V2 d'origine et les deux nouvelles ne sont pas appliquées sur ce projet. Aucun branchement Supabase isolé n’y est disponible. Les fonctions Edge de facturation test présentes ont été relevées, sans appel déclenchant un paiement. Un iPhone physique, le webhook signé via Stripe distant, le renouvellement et la capacité effective de restauration de la production demeurent non testés.
 
+## Prévisualisation gratuite disponible
+
+La prévisualisation de branche `https://v2-sites-sur-mesure.alizeon.pages.dev/` a été ouverte et la page d’accueil V2 vérifiée le 7 décembre. Elle permet une première recette du site officiel et des six démonstrations fictives depuis un iPhone ou un PC, sans créer de projet Supabase. Le projet Supabase actuel refuse la création d’un autre projet gratuit en raison de la limite de projets actifs. La branche de base de données proposée par Supabase est facturée à l’heure et écartée conformément à la décision de Loan de ne rien payer.
+
+La configuration JavaScript de cette prévisualisation référence encore le projet Supabase actuel. Réserver cette prévisualisation aux pages publiques et aux six démos fictives. Les connexions Studio/Business, les formulaires reliés à Supabase, les imports et les paiements attendent une cible de données isolée. Aucun test de cette nature ne doit utiliser la base actuelle. La présence d’une prévisualisation de frontend ne constitue pas la recette intégrée V2.
+
 ## Recette regroupée pour Loan
 
 1. Dans un environnement V2 isolé et gratuit, avec deux entreprises fictives, ouvrir le site officiel et les six démos sur PC et iPhone 15. Vérifier la connexion, la persistance de session, les menus, le clavier, les modales, les contrastes restants et l’absence de débordement à 393 px.
