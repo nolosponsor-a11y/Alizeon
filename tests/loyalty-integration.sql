@@ -46,7 +46,12 @@ BEGIN
  blocked:=false;BEGIN PERFORM public.business_loyalty_apply(c,contact,'stamp');EXCEPTION WHEN raise_exception THEN blocked:=true;END;
  IF NOT blocked THEN RAISE EXCEPTION 'Stamp on Essentiel accepted'; END IF;
  EXECUTE 'RESET ROLE';
+ PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(*) INTO n FROM public.business_loyalty_events WHERE company_id=c; IF n<>11 THEN RAISE EXCEPTION 'Downgraded history unavailable to backup administrator'; END IF;
+ EXECUTE 'RESET ROLE';
  UPDATE public.companies SET business_plan='Pro' WHERE id=c;
+ PERFORM set_config('request.jwt.claim.sub',owner_uid::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  SELECT count(*) INTO n FROM public.business_loyalty_events WHERE company_id=c; IF n<>11 THEN RAISE EXCEPTION 'History lost after upgrade'; END IF;
  EXECUTE 'RESET ROLE';

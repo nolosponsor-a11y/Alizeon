@@ -16,10 +16,10 @@ REVOKE ALL ON public.business_loyalty_events FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.business_loyalty_events TO authenticated;
 CREATE POLICY loyalty_history_read ON public.business_loyalty_events FOR SELECT TO authenticated
 USING (
- alizeon_private.company_public_active(company_id)
- AND EXISTS (SELECT 1 FROM public.companies c WHERE c.id=company_id AND c.business_plan IN ('Pro','Premium'))
- AND (EXISTS (SELECT 1 FROM public.studio_admins a WHERE a.user_id=(SELECT auth.uid()))
-      OR EXISTS (SELECT 1 FROM public.company_members m WHERE m.company_id=business_loyalty_events.company_id AND m.user_id=(SELECT auth.uid())))
+ EXISTS (SELECT 1 FROM public.studio_admins a WHERE a.user_id=(SELECT auth.uid()))
+ OR (alizeon_private.company_public_active(company_id)
+     AND EXISTS (SELECT 1 FROM public.companies c WHERE c.id=company_id AND c.business_plan IN ('Pro','Premium'))
+     AND EXISTS (SELECT 1 FROM public.company_members m WHERE m.company_id=business_loyalty_events.company_id AND m.user_id=(SELECT auth.uid())))
 );
 
 -- The sector detail column was added after the original column-level UPDATE grant.
