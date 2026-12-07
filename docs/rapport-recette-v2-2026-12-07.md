@@ -10,8 +10,9 @@
 | `2e66d94` | Recherche globale des fiches métier par fonction SQL limitée à 41 résultats, sur les champs actifs et les lignes permises par RLS. Index des pages corrigé. | Accents, nombres, anciennes données masquées, pages de 40, rôles, suspension et séparation entre entreprises. |
 | `8abec84` | Confirmation d’import adaptée aux effets du fichier complet, du patch et de l’extension. Annulation neutre, restauration de la configuration précédente, erreur de fichier illisible. | Parcours navigateur et tests de formats. |
 | `43f0c63` | Présentation bêta alignée sur les demandes et les encaissements manuels, sans promesse de paiement réel automatique. | Revue fonctionnelle des tarifs et des parcours publics. |
+| `2fa0e24` | Menus mobiles des six démos isolés du menu général, bandeau de changement de vue dans le flux et onglets Business fictifs affichés en grille. | Captures iPhone de Loan, 44 groupes navigateur, contrôle de défilement sur six démos à 320, 393, 768, 800 et 1024 px. |
 
-Le dépôt local porte les mêmes arbres Git que les commits distants. La campagne [GitHub Actions 155](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/47774836532) s'est terminée avec cinq jobs réussis. Les journaux ont été consultés, y compris les résultats de la restauration et de l'audit d'accessibilité. `main` reste à `809be627`.
+Le dépôt local porte les mêmes arbres Git que les commits distants. La campagne [GitHub Actions 161](https://github.com/nolosponsor-a11y/Alizeon/actions/runs/47780186898) s'est terminée avec cinq jobs réussis (contrôles, navigateur, accessibilité, restauration et dépendances). Les journaux de la campagne 155 ont été consultés, y compris les résultats de la restauration et de l'audit d'accessibilité. `main` reste à `809be627`.
 
 ## Vérifications réellement exécutées
 
@@ -35,6 +36,10 @@ Le moteur de recherche conserve l’ordre par date puis identifiant, les champs 
 
 La comparaison des migrations sur le projet Supabase existant a trouvé la dernière migration appliquée à `20261202101716`. Les deux migrations V2 d'origine et les deux nouvelles ne sont pas appliquées sur ce projet. Aucun branchement Supabase isolé n’y est disponible. Les fonctions Edge de facturation test présentes ont été relevées, sans appel déclenchant un paiement. Un iPhone physique, le webhook signé via Stripe distant, le renouvellement et la capacité effective de restauration de la production demeurent non testés.
 
+## Correction mobile après les captures de Loan
+
+Les captures du 7 décembre montraient les navigations publiques superposées aux cartes et aux légendes, ainsi que des onglets professionnels fictifs coupés sur iPhone. La règle générale `nav` du menu mobile de la page officielle affectait aussi `.v8-nav`. Elle cible désormais uniquement `#nav-links` ; les rubriques fictives sont affichées dans le flux, et le bandeau de changement de vue ne reste plus fixé en haut sur petit écran. La régression est couverte par un contrôle de chevauchement au défilement et de visibilité des boutons ; 44 groupes navigateur passent. Un second parcours a vérifié les six démos, leurs trois pages publiques et tous les onglets professionnels à cinq largeurs. Les deux feuilles CSS du serveur de prévisualisation sont identiques aux fichiers corrigés. **Le rendu Safari sur l’iPhone physique doit être recontrôlé par Loan ; les simulations Chromium ne remplacent pas cette vérification.**
+
 ## Prévisualisation gratuite disponible
 
 La prévisualisation de branche `https://v2-sites-sur-mesure.alizeon.pages.dev/` a été ouverte et la page d’accueil V2 vérifiée le 7 décembre. Elle permet une première recette du site officiel et des six démonstrations fictives depuis un iPhone ou un PC, sans créer de projet Supabase. Le projet Supabase actuel refuse la création d’un autre projet gratuit en raison de la limite de projets actifs. La branche de base de données proposée par Supabase est facturée à l’heure et écartée conformément à la décision de Loan de ne rien payer.
@@ -43,7 +48,7 @@ La configuration JavaScript de cette prévisualisation référence encore le pro
 
 ## Recette regroupée pour Loan
 
-1. Dans un environnement V2 isolé et gratuit, avec deux entreprises fictives, ouvrir le site officiel et les six démos sur PC et iPhone 15. Vérifier la connexion, la persistance de session, les menus, le clavier, les modales, les contrastes restants et l’absence de débordement à 393 px.
+1. Sur la prévisualisation gratuite actuelle, ouvrir le site officiel et les six démos sur iPhone 15 et PC. Vérifier menus, défilement, changement côté client/entreprise, formulaires fictifs, clavier, modales, contrastes et absence de débordement. Commencer par les quatre écrans signalés en capture. La connexion et les étapes 2 à 5 exigent une cible de données V2 isolée.
 2. Importer les deux vitrines d’exemple, contrôler le mauvais slug, JSON et ZIP invalides, taille excessive, confidentialité du brouillon, publication, dépublication et restauration d’une version en brouillon. Vérifier les demandes publiques et l’absence de visibilité entre entreprises.
 3. Importer configuration complète, patch et extension. Tester la confirmation, l’annulation, les fiches créées, modifiées et archivées, la recherche avec accents, les pages, les rôles owner, manager et staff, Essentiel/Pro/Premium, suspension et retour après downgrade.
 4. Dans Stripe **test** uniquement, rapprocher chaque identifiant entreprise, abonnement et facture. Tester un paiement initial fictif, webhook signé et rejoué, changement de formule, renouvellement simulé, résiliation programmée, annulation de la résiliation et rétablissement des droits. Isoler l’abonnement test Essentiel sans entreprise avant d’en tirer un état commercial.
@@ -58,4 +63,4 @@ La configuration JavaScript de cette prévisualisation référence encore le pro
 
 ## Intervention de Loan
 
-L’étape suivante est la recette regroupée ci-dessus sur iPhone et PC. Pour valider les services distants V2, il faudra un environnement Supabase isolé et gratuit ou une autre cible d’essai expressément choisie. Loan doit ensuite décider du lancement, des conditions commerciales et de toute migration ou publication en production. La sécurité et les sauvegardes réelles de production doivent être contrôlées avant cette décision.
+L’étape suivante sans frais est la recette publique sur iPhone et PC. Pour valider Studio, Business et les services distants V2, il faudra un environnement Supabase isolé et gratuit ou une autre cible d’essai isolée. Ne pas utiliser les comptes privés sur la prévisualisation actuelle, qui pointe vers la base existante. Loan doit ensuite décider du lancement, des conditions commerciales et de toute migration ou publication en production. La sécurité et les sauvegardes réelles de production doivent être contrôlées avant cette décision.
