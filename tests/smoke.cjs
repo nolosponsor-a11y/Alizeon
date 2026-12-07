@@ -75,6 +75,10 @@ function runNew(sources){
   check('Notifications : notes et e-mails non téléchargés '+mode,Object.values(projected).flat().every(x=>!Object.hasOwn(x,'email')&&!Object.hasOwn(x,'notes')));
  }
  const copy=()=>JSON.parse(JSON.stringify(sample));
+ const v4=copy();v4.format='alizeon-data-export-v4';v4.tables.business_custom_records=[];v4.tables.business_loyalty_events=[{id:'e1',company_id:'c1',contact_id:'a',kind:'stamp',stamps_after:1,rewards_after:0}];
+ check('Sauvegarde v4 : historique et client cohérents',T.inspectSnapshot(v4).errors.length===0);
+ const absentHistory=structuredClone(v4);delete absentHistory.tables.business_loyalty_events;check('Sauvegarde v4 : historique manquant refusé',T.inspectSnapshot(absentHistory).errors.length>0);
+ const foreignHistory=structuredClone(v4);foreignHistory.tables.business_loyalty_events[0].contact_id='introuvable';check('Sauvegarde v4 : événement orphelin refusé',T.inspectSnapshot(foreignHistory).errors.length>0);
  const missing=copy();delete missing.tables.business_requests[0].company_id;check('Sauvegarde : entreprise obligatoire absente refusée',T.inspectSnapshot(missing).errors.length>0);
  const nullCompany=copy();nullCompany.tables.business_contacts[0].company_id=null;check('Sauvegarde : entreprise obligatoire nulle refusée',T.inspectSnapshot(nullCompany).errors.length>0);
  const numeric=copy();numeric.tables.business_requests[0].id=123;check('Sauvegarde : identifiant numérique refusé',T.inspectSnapshot(numeric).errors.length>0);

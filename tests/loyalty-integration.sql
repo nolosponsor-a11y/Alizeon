@@ -22,6 +22,8 @@ BEGIN
  IF NOT blocked THEN RAISE EXCEPTION 'Reward before ten stamps accepted'; END IF;
  blocked:=false;BEGIN UPDATE public.business_contacts SET details=jsonb_set(details,'{loyalty_stamps}','999'::jsonb) WHERE id=contact;EXCEPTION WHEN raise_exception THEN blocked:=true;END;
  IF NOT blocked THEN RAISE EXCEPTION 'Direct counter modification accepted'; END IF;
+ blocked:=false;BEGIN INSERT INTO public.business_contacts(company_id,name,details) VALUES(c,'Fausse carte','{"loyalty_stamps":999}'::jsonb);EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Counter set on contact creation'; END IF;
  UPDATE public.business_contacts SET details=jsonb_set(details,'{vehicle_model}','"Updated"'::jsonb) WHERE id=contact;
  IF (SELECT details->>'loyalty_rewards' FROM public.business_contacts WHERE id=contact)<>'1' THEN RAISE EXCEPTION 'Unrelated contact edit lost balance'; END IF;
  EXECUTE 'RESET ROLE';

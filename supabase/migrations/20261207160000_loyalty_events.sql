@@ -22,9 +22,17 @@ USING (
       OR EXISTS (SELECT 1 FROM public.company_members m WHERE m.company_id=business_loyalty_events.company_id AND m.user_id=(SELECT auth.uid())))
 );
 
-
+-- The sector detail column was added after the original column-level UPDATE grant.
+-- Permit ordinary edits while the trigger below reserves the loyalty counters for the RPC.
+GRANT UPDATE (details) ON public.business_contacts TO authenticated;
 CREATE FUNCTION alizeon_private.loyalty_counter_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
 BEGIN
+ IF TG_OP='INSERT' THEN
+  IF (NEW.details ? 'loyalty_stamps' OR NEW.details ? 'loyalty_rewards')
+     AND CURRENT_USER <> pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid='public.business_contacts'::regclass))
+  THEN RAISE EXCEPTION 'Utilisez le suivi de fidélité'; END IF;
+  RETURN NEW;
+ END IF;
  IF (OLD.details->'loyalty_stamps' IS DISTINCT FROM NEW.details->'loyalty_stamps'
      OR OLD.details->'loyalty_rewards' IS DISTINCT FROM NEW.details->'loyalty_rewards')
     AND CURRENT_USER <> pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid='public.business_contacts'::regclass))
@@ -32,7 +40,7 @@ BEGIN
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION alizeon_private.loyalty_counter_guard() FROM PUBLIC,anon,authenticated;
-CREATE TRIGGER loyalty_counter_guard BEFORE UPDATE OF details ON public.business_contacts FOR EACH ROW EXECUTE FUNCTION alizeon_private.loyalty_counter_guard();
+CREATE TRIGGER loyalty_counter_guard BEFORE INSERT OR UPDATE OF details ON public.business_contacts FOR EACH ROW EXECUTE FUNCTION alizeon_private.loyalty_counter_guard();
 
 CREATE FUNCTION public.business_loyalty_apply(p_company uuid,p_contact uuid,p_kind text)
 RETURNS TABLE(stamps integer,rewards integer,event_id uuid)
