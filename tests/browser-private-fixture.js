@@ -54,6 +54,16 @@
  }
  const auth={getUser:async()=>({data:{user:globalThis.__fixtureUser}}),getSession:async()=>{if(globalThis.__fixturePauseSession){globalThis.__fixturePauseSession=false;await new Promise(r=>globalThis.__fixtureResumeSession=r);}return {data:{session:{user:globalThis.__fixtureUser,access_token:'fictional-token'}}};},onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
  async function rpc(name,args){
+  if(name==='business_loyalty_apply'){
+   const company=rows.companies.find(c=>c.id===args.p_company&&c.status==='active'&&['Pro','Premium'].includes(c.business_plan));
+   const contact=rows.business_contacts.find(c=>c.id===args.p_contact&&c.company_id===company?.id);
+   if(!company||!contact||!['stamp','reward'].includes(args.p_kind))return {data:null,error:{message:'Fidélité non autorisée'}};
+   const before=contact.details||{},stamps=before.loyalty_stamps||0,rewards=before.loyalty_rewards||0;
+   if(args.p_kind==='reward'&&stamps<10)return {data:null,error:{message:'Récompense indisponible'}};
+   contact.details={...before,loyalty_stamps:args.p_kind==='stamp'?stamps+1:stamps-10,loyalty_rewards:args.p_kind==='reward'?rewards+1:rewards};contact.row_version++;
+   calls.push({operation:'rpc',name,args:structuredClone(args)});
+   return {data:[{stamps:contact.details.loyalty_stamps,rewards:contact.details.loyalty_rewards,event_id:crypto.randomUUID()}],error:null};
+  }
  if(name==='studio_save_client'||name==='studio_save_client_checked'){
   if(!admin)throw Error('Fixture admin required');
   let cid=args.p_id;

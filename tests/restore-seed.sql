@@ -21,6 +21,8 @@ INSERT INTO public.business_catalog(id,company_id,name,price_cents) VALUES
  ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Prestation A',2000),
  ('40000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','Prestation B',3000);
 INSERT INTO public.business_contacts(id,company_id,name,details) VALUES('50000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Contact fictif','{"vehicle_model":"Véhicule fictif"}');
+INSERT INTO public.business_loyalty_events(company_id,contact_id,actor_user_id,kind,stamps_after,rewards_after) VALUES('20000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','stamp',1,0);
+UPDATE public.business_contacts SET details=jsonb_set(details,'{loyalty_stamps}','1'::jsonb,true) WHERE id='50000000-0000-4000-8000-000000000001';
 INSERT INTO public.business_resources(id,company_id,name,kind,details) VALUES('60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Ressource fictive','equipment','{"maintenance":"2026-12-10"}');
 INSERT INTO public.business_requests(id,company_id,contact_id,catalog_id,resource_id,kind,label,status,starts_at,ends_at,amount_cents) VALUES
  ('70000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','booking','Rendez-vous fictif','confirmed','2026-12-03T08:00:00Z','2026-12-03T09:00:00Z',2000);

@@ -1,0 +1,53 @@
+-- Disposable PostgreSQL CI only; all mutations are rolled back.
+DO $guard$ BEGIN IF current_database()<>'alizeon_ci_restore' THEN RAISE EXCEPTION 'CI restore target required'; END IF; END $guard$;
+BEGIN;
+SET LOCAL statement_timeout='15s';
+DO $loyalty$
+DECLARE
+ c uuid:='20000000-0000-4000-8000-000000000001';
+ contact uuid:='50000000-0000-4000-8000-000000000001';
+ owner_uid uuid:='10000000-0000-4000-8000-000000000002';
+ other_uid uuid:='10000000-0000-4000-8000-000000000003';
+ n integer; i integer; blocked boolean;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub',owner_uid::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(*) INTO n FROM public.business_loyalty_events WHERE company_id=c; IF n<>1 THEN RAISE EXCEPTION 'History unavailable to owner'; END IF;
+ FOR i IN 1..9 LOOP PERFORM public.business_loyalty_apply(c,contact,'stamp'); END LOOP;
+ IF (SELECT details->>'loyalty_stamps' FROM public.business_contacts WHERE id=contact)<>'10' THEN RAISE EXCEPTION 'Stamps not atomic'; END IF;
+ PERFORM public.business_loyalty_apply(c,contact,'reward');
+ IF (SELECT details->>'loyalty_rewards' FROM public.business_contacts WHERE id=contact)<>'1' THEN RAISE EXCEPTION 'Reward not recorded'; END IF;
+ SELECT count(*) INTO n FROM public.business_loyalty_events WHERE company_id=c; IF n<>11 THEN RAISE EXCEPTION 'History incomplete'; END IF;
+ blocked:=false;BEGIN PERFORM public.business_loyalty_apply(c,contact,'reward');EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Reward before ten stamps accepted'; END IF;
+ blocked:=false;BEGIN UPDATE public.business_contacts SET details=jsonb_set(details,'{loyalty_stamps}','999'::jsonb) WHERE id=contact;EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Direct counter modification accepted'; END IF;
+ UPDATE public.business_contacts SET details=jsonb_set(details,'{vehicle_model}','"Updated"'::jsonb) WHERE id=contact;
+ IF (SELECT details->>'loyalty_rewards' FROM public.business_contacts WHERE id=contact)<>'1' THEN RAISE EXCEPTION 'Unrelated contact edit lost balance'; END IF;
+ EXECUTE 'RESET ROLE';
+ PERFORM set_config('request.jwt.claim.sub',other_uid::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(*) INTO n FROM public.business_loyalty_events WHERE company_id=c; IF n<>0 THEN RAISE EXCEPTION 'Foreign history visible'; END IF;
+ blocked:=false;BEGIN PERFORM public.business_loyalty_apply(c,contact,'stamp');EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Foreign company stamp accepted'; END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.company_members SET role='staff' WHERE company_id=c AND user_id=owner_uid;
+ PERFORM set_config('request.jwt.claim.sub',owner_uid::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ blocked:=false;BEGIN PERFORM public.business_loyalty_apply(c,contact,'stamp');EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Staff stamp accepted'; END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.company_members SET role='owner' WHERE company_id=c AND user_id=owner_uid;
+ UPDATE public.companies SET business_plan='Essentiel' WHERE id=c;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(*) INTO n FROM public.business_loyalty_events WHERE company_id=c; IF n<>0 THEN RAISE EXCEPTION 'History visible after downgrade'; END IF;
+ blocked:=false;BEGIN PERFORM public.business_loyalty_apply(c,contact,'stamp');EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Stamp on Essentiel accepted'; END IF;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.companies SET business_plan='Pro' WHERE id=c;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(*) INTO n FROM public.business_loyalty_events WHERE company_id=c; IF n<>11 THEN RAISE EXCEPTION 'History lost after upgrade'; END IF;
+ EXECUTE 'RESET ROLE';
+ RAISE NOTICE 'OK loyalty atomic balance, history, role, tenant, downgrade and reactivation';
+END $loyalty$;
+ROLLBACK;
