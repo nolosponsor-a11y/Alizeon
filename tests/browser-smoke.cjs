@@ -62,10 +62,19 @@ async function main(){
    await click('.choose[data-plan="Pro"]');assert.equal(await evaluate('document.getElementById("offre").value'),'Pro');await click('#account-info');assert.equal(await evaluate('document.getElementById("account-dialog").open'),true);await evaluate('document.getElementById("account-dialog").close()');noErrors(label+' home');console.log('OK '+label+' homepage navigation');count++;
    for(const demo of ['auto','beaute','artisan','restaurant','location','sport']){
     await navigate('demo-'+demo+'.html');assert.ok(await visible('[data-v8-page="home"]'));await layout(size.width,label+' '+demo+' home');
+    if(size.mobile){
+     assert.equal(await evaluate('getComputedStyle(document.querySelector(".v8-nav")).position'),'static',demo+' navigation must stay in document flow');
+     for(const y of [0,350,750]){
+      await evaluate('window.scrollTo({top:'+y+',behavior:"instant"})');
+      assert.ok(await evaluate('(()=>{const n=document.querySelector(".v8-nav").getBoundingClientRect(),h=document.querySelector("[data-v8-page=home]").getBoundingClientRect();return n.bottom<=h.top+1})()'),demo+' navigation overlaps content while scrolling');
+     }
+     await evaluate('window.scrollTo({top:0,behavior:"instant"})');
+    }
     await click('[data-v8-nav="catalog"]');assert.ok(await visible('[data-v8-page="catalog"]'));await layout(size.width,label+' '+demo+' catalog');
     await click('[data-v8-nav="reserve"]');assert.ok(await visible('[data-v8-page="reserve"]'));await layout(size.width,label+' '+demo+' reservation');
     const result=await evaluate(submitFake);assert.ok(result.status.includes('Demande fictive enregistrée'),label+' '+demo+' '+JSON.stringify(result));assert.ok(result.request,'Fictional request not visible');
     await click('#view-pro');assert.ok(await visible('#pro-view'));await layout(size.width,label+' '+demo+' workspace');
+    if(size.mobile)assert.ok(await evaluate('(()=>{const n=document.querySelector(".pro-nav"),r=n.getBoundingClientRect();return n.scrollWidth<=n.clientWidth+1&&[...n.children].every(b=>{const t=b.getBoundingClientRect();return t.left>=r.left&&t.right<=r.right+1&&t.height>=44})})()'),demo+' all workspace tabs visible and touchable');
     await click('#pro-view button[data-action="tab"][data-id="requests"]');assert.ok(await evaluate('Array.from(document.querySelectorAll("#pro-view .pro-card h3")).some(h=>h.textContent.startsWith('+JSON.stringify(result.request+' ·')+'))'));
     await layout(size.width,label+' '+demo+' requests');await click('#view-client');assert.ok(await visible('#main'));noErrors(label+' '+demo);
     console.log('OK '+label+' '+demo+' client-to-workspace fictional request');count++;

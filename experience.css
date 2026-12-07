@@ -12,3 +12,12 @@ body[data-demo=rental]{--demo-accent:#e9cf9d;--demo-dark:#263b4b;--paper:#fffdf8
 
 /* V0.4.1 — Altitude Coaching */
 body[data-demo=sport]{--demo-accent:#d9e69b;--demo-dark:#2c3932;--paper:#fbfcf5;--line:#d9dece}.sport-preview{background:#2c3932;color:#edf2d7;position:relative;overflow:hidden}.sport-preview strong{color:#edf2d7;position:relative;z-index:1}.sport-mark{position:absolute;width:52%;height:auto;right:-5%;top:30%;color:#d9e69b;opacity:.34;transform:rotate(-25deg);pointer-events:none}.sport-art{display:grid;place-items:center;color:#d9e69b}.sport-art svg{width:85%;max-height:90%;transform:rotate(-15deg)}
+
+/* Mobile demos stay in document flow; every workspace tab remains visible. */
+@media(max-width:800px){
+ .experience-switch{position:static}
+ .pro-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ .pro-nav button{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+ .pro-panel h2{font-size:clamp(26px,6vw,34px)}
+ .pro-message:empty{display:none}
+}
