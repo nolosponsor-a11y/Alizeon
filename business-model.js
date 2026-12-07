@@ -7,6 +7,8 @@ const rank={Essentiel:1,Pro:2,Premium:3};
 const min={home:1,site:1,catalog:1,requests:1,planning:2,contacts:2,tasks:2,resources:3,ledger:3};
 const allowed=(plan,k)=>!!min[k]&&rank[plan]>=min[k];
 const canWrite=r=>['owner','manager','admin'].includes(r);
+const loyalty=(contact,kind)=>{const d=contact?.details??{},stamps=d.loyalty_stamps??0,rewards=d.loyalty_rewards??0;if(!Number.isSafeInteger(stamps)||stamps<0||stamps>1000||!Number.isSafeInteger(rewards)||rewards<0||rewards>1000)throw Error('Fidélité invalide.');if(kind==='stamp'){if(stamps===1000)throw Error('Limite de tampons atteinte.');return {...d,loyalty_stamps:stamps+1};}if(kind==='reward'){if(stamps<10)throw Error('Dix tampons sont nécessaires.');if(rewards===1000)throw Error('Limite de récompenses atteinte.');return {...d,loyalty_stamps:stamps-10,loyalty_rewards:rewards+1};}throw Error('Action de fidélité invalide.');};
+
 const vehicle=sector=>sector==='Location automobile';
 const resourceLabel=sector=>({'Location automobile':'Parc automobile',Automobile:'Matériel & stocks',Beauté:'Équipements & stocks',Artisanat:'Matériel & chantiers',Restauration:'Salle & stocks','Sport & coaching':'Équipements sportifs'}[sector]||'Ressources métier');
 const sectorTheme=s=>({'Automobile':'auto','Location automobile':'rental','Beauté':'beauty','Artisanat':'artisan','Restauration':'food','Sport & coaching':'sport'}[s]||'default');
@@ -63,5 +65,5 @@ function loadPlan(plan,role,tab,blocked=false){
  }else add(view);
  return Array.from(fields,([key,columns])=>({key,table:key==='changes'?'business_site_change_requests':tables[key],columns}));
 }
-root.ABModel={loadPlan,labels,tables,statuses,allowed,canWrite,vehicle,resourceLabel,sectorTheme,label,resourceFields,sectorFields,payload,stats,date,time,cents};
+root.ABModel={loyalty,loadPlan,labels,tables,statuses,allowed,canWrite,vehicle,resourceLabel,sectorTheme,label,resourceFields,sectorFields,payload,stats,date,time,cents};
 })(globalThis);

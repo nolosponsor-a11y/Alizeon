@@ -21,3 +21,9 @@ Le site de prévisualisation annonce les offres comme **en préparation** et nom
 ## Simplification visible en cours
 
 La page d'accueil Business privilégie désormais les demandes de rendez-vous et l'état du site. Essentiel garde l'accès aux prestations nécessaires à la vitrine. Pro garde les clients et les anciens outils de planning/tâches sous « Autres outils » pour ne pas effacer l'historique ; Premium garde les outils avancés en navigation principale. Cette réduction de navigation n'est pas une modification des permissions SQL et ne transforme pas les anciens outils Pro en système de fidélité. Le programme de fidélité reste à construire et à tester avant une refonte complète ou une vente.
+
+## Premier parcours fidélité interne (branche de travail)
+
+Pro et Premium affichent désormais un compteur dans chaque fiche client : l'entreprise ajoute un tampon après une visite, puis peut utiliser dix tampons pour marquer une récompense. Les autres informations de la fiche sont conservées. Les actions vérifient le rôle, l'entreprise, la formule active et la version de la fiche avant écriture ; Essentiel ne voit pas ces fiches et le retour à Pro retrouve le solde. Les tests emploient des clients fictifs. L'état est stocké dans les détails existants de `business_contacts` : aucune migration ni suppression de données.
+
+Ce premier parcours est **interne à l'entreprise**. Il n'envoie pas de carte au client, n'établit pas l'avantage commercial accordé et n'a pas d'historique immuable des visites. Les titulaires autorisés peuvent techniquement modifier les détails via l'API existante. Il ne faut pas encore le présenter comme un programme de fidélité complet ni activer une vente : déterminer la règle de récompense avec Loan, vérifier le serveur dans une base isolée et prévoir un historique avant lancement.

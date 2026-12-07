@@ -104,6 +104,14 @@ async function main(){
    await evaluate('(()=>{const p=document.getElementById("company-picker");p.value="20000000-0000-4000-8000-000000000001";p.dispatchEvent(new Event("change",{bubbles:true}))})()');await until(ready,'Pro product navigation');
    assert.ok(await evaluate('!!document.querySelector("#work-nav [data-tab=contacts]")&&!!document.querySelector("#work-nav .legacy-tools [data-tab=tasks]")'));
    assert.equal(await evaluate('document.querySelector("#work-nav .legacy-tools").open'),false);
+   await tab('contacts');
+   await evaluate('window.__fixtureRows.business_contacts[0].details.loyalty_stamps=9');await click('#work-refresh');await until(ready,'loyalty reload');
+   await click('#work-content [data-action=loyalty-stamp]');await until(ready,'earned stamp');assert.match(await text(),/10 \/ 10 tampons/);
+   await evaluate('window.confirm=()=>true');await click('#work-content [data-action=loyalty-reward]');await until(ready,'loyalty reward');assert.match(await text(),/0 \/ 10 tampons · 1 récompense/);
+   await evaluate('window.__fixtureRows.companies[0].business_plan="Essentiel"');await click('#work-refresh');await until(ready,'loyalty downgrade');assert.equal(await evaluate('!!document.querySelector("#work-nav [data-tab=contacts]")'),false);
+   assert.equal(await evaluate('window.__fixtureRows.business_contacts[0].details.loyalty_rewards'),1);
+   await evaluate('window.__fixtureRows.companies[0].business_plan="Pro"');await click('#work-refresh');await until(ready,'loyalty upgrade');await tab('contacts');assert.match(await text(),/1 récompense/);
+   assert.equal(await evaluate('document.querySelector("#work-nav .legacy-tools").open'),false);
    await evaluate('document.querySelector("#work-nav .legacy-tools summary").click()');await tab('tasks');assert.match(await text(),/Tâche Alpha/);
    await evaluate('window.__fixtureRows.companies[0].business_plan="Premium"');await click('#work-refresh');await until(ready,'Premium product navigation');
    assert.ok(await evaluate('!!document.querySelector("#work-nav > [data-tab=tasks]")'));

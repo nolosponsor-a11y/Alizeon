@@ -9,6 +9,8 @@ function runModels(sources){
  for(const [lo,hi] of [['Essentiel','Pro'],['Pro','Premium']])check('Droits cumulés '+lo+' → '+hi,keys.filter(k=>b.allowed(lo,k)).every(k=>b.allowed(hi,k)));
  check('Premium seul : ressources',!b.allowed('Pro','resources')&&b.allowed('Premium','resources'));
  check('Employé sans écriture',!b.canWrite('staff')&&b.canWrite('owner'));
+ const initial={details:{loyalty_stamps:9,private_note:'Conservée'}};const earned=b.loyalty(initial,'stamp');check('Fidélité : dixième tampon sans perte de données',earned.loyalty_stamps===10&&earned.private_note==='Conservée');const used=b.loyalty({details:earned},'reward');check('Fidélité : récompense et reste',used.loyalty_stamps===0&&used.loyalty_rewards===1);rejected('Fidélité : pas de récompense anticipée',()=>b.loyalty(initial,'reward'));rejected('Fidélité : solde invalide refusé',()=>b.loyalty({details:{loyalty_stamps:-1}},'stamp'));
+
  rejected('Date impossible',()=>b.date('2026-02-30'));
  rejected('Montant négatif',()=>b.cents('-1'));
  check('Centimes exacts',b.cents('79.90')===7990);
