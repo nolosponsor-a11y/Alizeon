@@ -43,21 +43,10 @@ async function load(u,valid){
  let extOffset=nextTab==='extensions'&&c.id===current?.id&&ext?.key===extensionKey?extensionOffset:0;
  const globalQuery=c.id===current?.id&&ext?.key===extensionKey?extensionGlobalSearch:'';
  const extensionPageRows=async at=>{
-  const fetchRows=async (start,end)=>result(await sb.from('business_custom_records').select('*').eq('company_id',c.id).eq('module_key',ext.key).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,end));
-  if(!globalQuery)return fetchRows(at,at+40);
-  const query=foldExtension(globalQuery),matches=[];let skipped=0;
-  if(!query)return fetchRows(at,at+40);
-  for(let start=0;;start+=200){
-   if(!valid())return [];
-   const batch=await fetchRows(start,start+199);
-   if(!valid())return [];
-   for(const row of batch){
-    if(!ext.fields.some(f=>foldExtension(row.data?.[f.key]).includes(query)))continue;
-    if(skipped<at){skipped++;continue;}
-    matches.push(row);if(matches.length===41)return matches;
-   }
-   if(batch.length<200)return matches;
-  }
+  if(!globalQuery)return result(await sb.from('business_custom_records').select('*').eq('company_id',c.id).eq('module_key',ext.key).order('created_at',{ascending:false}).order('id',{ascending:false}).range(at,at+40));
+  const page=result(await sb.rpc('business_module_search_page',{p_company:c.id,p_module:ext.key,p_search:globalQuery,p_offset:at}));
+  if(!Array.isArray(page)||page.length>41||page.some(row=>row.company_id!==c.id||row.module_key!==ext.key))throw Error('Résultats de recherche invalides.');
+  return page;
  };
  const pairs=nextTab==='extensions'? [['extensions',await extensionPageRows(extOffset)]] : await Promise.all(M.loadPlan(c.business_plan,r,nextTab,blockedNow).map(async({key,table,columns})=>[key,key==='requests'&&nextTab==='requests'?await requestPage(c.id,offset):key==='publicSite'?result(await sb.from(table).select(columns).eq('company_id',c.id)):await A.all(sb,table,'id',c.id,columns)]));
  if(!valid())return;
@@ -66,7 +55,7 @@ async function load(u,valid){
  if(!valid())return;
  let extMore=false;
  if(nextTab==='extensions'){
-  while(!pairs[0][1].length&&extOffset>0){extOffset=Math.max(0,extOffset-40);pairs[0][1]=await extensionPageRows(extOffset);if(!valid())return;}
+  if(!pairs[0][1].length&&extOffset>0){extOffset=0;pairs[0][1]=await extensionPageRows(extOffset);if(!valid())return;}
   extMore=pairs[0][1].length>40;pairs[0][1]=pairs[0][1].slice(0,40);
  }
  if(!valid())return;
@@ -133,8 +122,7 @@ function extensionPage(){
  if(!m)return heading('Extensions métier','Aucune extension disponible.');
  const menu='<label>Extension<select id="extension-select">'+defs.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===m.key?' selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></label>';
  const all=rows('extensions').filter(x=>x.module_key===m.key);
- const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
- const query=normalize(search.trim()),list=all.filter(x=>!query||m.fields.some(f=>normalize(x.data?.[f.key]).includes(query)));
+ const query=foldExtension(search.trim()),list=all.filter(x=>!query||m.fields.some(f=>foldExtension(x.data?.[f.key]).includes(query)));
  const globalBox='<form id="extension-global-form" class="toolbar"><label>Rechercher dans toutes les fiches<input name="query" type="search" maxlength="200" value="'+esc(extensionGlobalSearch)+'"></label><button type="submit" class="secondary">Rechercher partout</button></form>';
  const searchBox='<label>Rechercher dans cette page<input type="search" id="work-search" value="'+esc(search)+'" placeholder="Rechercher dans les champs…"></label>';
  return heading(m.title,m.description||'Fiches personnalisées pour votre entreprise.',canWrite()?btn('Ajouter une fiche','extension-add','',true):'')+panel('Vos extensions',menu+globalBox+searchBox+info(list.length+' fiche(s) trouvée(s) sur '+all.length+' chargée(s). Filtre rapide limité à cette page de 40 fiches. Utilisez la recherche globale pour toutes les pages. Les données restent conservées si une extension est masquée.'))+panel('Fiches',list.map(x=>card(x.archived?'Fiche archivée':'Fiche métier',m.fields.map(f=>info(f.label+' : '+(x.data?.[f.key]??'—'))).join(''),canWrite()?btn('Modifier','extension-edit',x.id):'')).join('')||empty(query||extensionGlobalSearch?'Aucune fiche ne correspond à la recherche.':'Aucune fiche.'))+'<div class="work-actions">'+(extensionOffset>0?btn('Précédent','extension-prev'):'')+info('Page '+(Math.floor(extensionOffset/40)+1))+(extensionMore?btn('Suivant','extension-next'):'')+'</div>';

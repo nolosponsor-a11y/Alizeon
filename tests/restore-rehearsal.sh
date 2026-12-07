@@ -36,6 +36,7 @@ db alizeon_ci_restore -q < tests/restore-integration.sql
 echo 'OK isolated business integration and load scenarios'
 
 db alizeon_ci_restore -q < tests/module-evolution.sql
+db alizeon_ci_restore -q < tests/module-search.sql
 source tests/module-concurrency.sh
 
 # Two independent authenticated connections competing for the same revision.

@@ -68,6 +68,15 @@
   }
   calls.push({operation:'rpc',name,args:structuredClone(args)});return {data:cid,error:null,status:200};
  }
+ if(name==='business_module_search_page'){
+  const c=rows.companies.find(c=>c.id===args.p_company&&c.status==='active'&&c.business_plan==='Premium');
+  const mod=c?.business_config?.modules?.find(m=>m.key===args.p_module);
+  const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
+  const matches=rows.business_custom_records.filter(r=>r.company_id===c?.id&&r.module_key===mod?.key&&mod.fields.some(f=>fold(r.data[f.key]).includes(fold(args.p_search))));
+  matches.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
+  calls.push({operation:'rpc',name,args:structuredClone(args)});
+  return {data:structuredClone(matches.slice(args.p_offset,args.p_offset+41)),error:null};
+ }
  if(name!=='business_requests_page')throw Error('Unknown fixture RPC '+name);
  calls.push({table:'business_requests',operation:'page',args:structuredClone(args)});
  const plan=rows.companies.find(c=>c.id===args.p_company)?.business_plan;
