@@ -1,7 +1,7 @@
 name: Alizeon - tests de regression
 on:
   push:
-    branches: [main, v2-sites-sur-mesure]
+    branches: [main, v2-sites-sur-mesure, v2-simplification]
   pull_request:
     branches: [main]
   workflow_dispatch:
