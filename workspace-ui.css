@@ -142,3 +142,19 @@ body[data-custom-site=true] .public-main{max-width:none;width:100%;padding:16px}
 body[data-custom-site=true] #site-view>.public-section{max-width:1000px;margin:16px auto}
 .custom-site-frame{height:var(--custom-desktop-height,1000px);min-height:0}
 @media(max-width:720px){.custom-site-frame{height:var(--custom-mobile-height,1200px)}}
+
+/* Installation guidance belongs to the shared client-site shell, outside imported frames. */
+.public-top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.public-top-actions #site-install{background:transparent;color:#fff;border:1px solid currentColor;border-radius:6px;padding:9px 13px;min-height:44px;font-weight:650}
+.public-top-actions #site-install[hidden]{display:none}
+#site-install-dialog{width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border-radius:12px;border:1px solid #d8d0c3;color:#1d2420;background:#fffdf9}
+#site-install-dialog::backdrop{background:#101713b8}
+#site-install-dialog .dialog-top{display:flex;justify-content:space-between;align-items:start;gap:16px}
+#site-install-dialog .dialog-top h2{font-size:clamp(25px,6vw,32px);line-height:1.15}
+#site-install-dialog button{min-height:44px;padding:8px 12px;border:1px solid #8a8378;background:#fff;border-radius:6px;color:#1d2420}
+#site-install-dialog ol{padding-left:1.4em;margin:16px 0;line-height:1.55}
+#site-install-dialog li{margin-bottom:10px}
+#site-install-dialog p{line-height:1.5}
+#site-install-dialog .site-install-link{display:block;margin:16px 0;font-weight:650}
+#site-install-dialog input{width:100%;margin-top:5px;font-weight:400}
+@media(max-width:600px){.public-top-actions{width:100%;justify-content:space-between}.public-top-actions #site-install{flex:1 1 auto}}

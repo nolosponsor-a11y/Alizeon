@@ -193,10 +193,26 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
     await evaluate('(()=>{const f=document.querySelector("#site-form");f.elements.name.value="Visiteur fictif";f.elements.email.value="visitor@example.invalid";f.elements.message.value="Demande de rendez-vous fictive";f.elements.desired_date.value="2027-01-15";f.elements.consent.checked=true;f.requestSubmit()})()');await until(()=>evaluate('document.getElementById("site-form-status").textContent.includes("Demande transmise")'),'public form response');assert.equal(await evaluate('window.__fixtureCalls.filter(x=>x.operation==="invoke"&&x.name==="business-inquiry").length'),1);assert.match(await evaluate('window.__fixtureCalls.find(x=>x.operation==="invoke"&&x.name==="business-inquiry")?.body?.message||""'),/Date souhaitée : 2027-01-15/);noErrors(label+' '+mode);
    }
    await navigate('entreprise.html?site=fixture-alpha&basic=1');await until(()=>visible('#site-view'),'basic site');assert.deepEqual(await evaluate('Array.from(document.querySelector("#site-form select").options).map(o=>o.value)'),['other']);
-   await navigate('entreprise.html?preview=20000000-0000-4000-8000-000000000001');await until(()=>visible('#site-view'),'private preview');assert.equal(await visible('#site-form'),false);assert.match(await evaluate('document.getElementById("site-title").textContent'),/Brouillon fictif/);
+   await navigate('entreprise.html?preview=20000000-0000-4000-8000-000000000001');await until(()=>visible('#site-view'),'private preview');assert.equal(await visible('#site-form'),false);assert.equal(await visible('#site-install'),false);assert.match(await evaluate('document.getElementById("site-title").textContent'),/Brouillon fictif/);
    const img=await evaluate(`(async()=>{const T=window.AlizeonTools,c=document.createElement('canvas');c.width=1800;c.height=1000;const g=c.getContext('2d'),grad=g.createLinearGradient(0,0,c.width,c.height);grad.addColorStop(0,'#1D2420');grad.addColorStop(1,'#A28553');g.fillStyle=grad;g.fillRect(0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'fictional.png',{type:'image/png'}),results=[];for(const [limit,dim] of [[40000,400],[180000,1200]]){const data=await T.compressImage(file,limit,dim);const image=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=data});results.push(T.validImage(data,limit)&&Math.max(image.naturalWidth,image.naturalHeight)<=dim);}let refused=false;try{await T.compressImage(new File(['x'],'invalid.txt',{type:'text/plain'}),40000,400)}catch{refused=true}return {results,refused}})()`);
    assert.deepEqual(img,{results:[true,true],refused:true});await evaluate('window.__fixtureAuth("SIGNED_OUT",null)');assert.equal(await visible('#site-view'),false);assert.equal(await evaluate('document.getElementById("site-title").textContent'), '');assert.equal(await evaluate('document.getElementById("site-services").children.length'),0);assert.equal(await evaluate('document.getElementById("site-logo").hasAttribute("src")'),false);noErrors(label+' preview and image compression');console.log('OK '+label+' four layouts, public forms, private preview and image compression');count++;
   }
+
+  const normalUA=await evaluate('navigator.userAgent');
+  await rpc('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:3,mobile:true});
+  for(const [ua,expected] of [
+   ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1','Sur iPhone ou iPad, Safari'],
+   ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/130.0 Mobile/15E148 Safari/604.1','ouvrez l’adresse ci-dessous dans Safari'],
+   ['Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36','Sur Android avec Chrome']
+  ]){
+   await rpc('Emulation.setUserAgentOverride',{userAgent:ua});await navigate('entreprise.html?site=fixture-alpha');await until(()=>visible('#site-install'),'installation guide');await click('#site-install');
+   assert.match(await evaluate('document.getElementById("site-install-intro").textContent'),new RegExp(expected));
+   assert.match(await evaluate('document.getElementById("site-install-url").value'),/entreprise\.html\?site=fixture-alpha$/);
+   await click('#site-install-close');assert.equal(await evaluate('document.getElementById("site-install-dialog").open'),false);noErrors('install '+expected);
+  }
+  await evaluate('(()=>{const e=new Event("beforeinstallprompt");e.prompt=()=>{window.__installPrompted=true;return Promise.resolve()};e.userChoice=Promise.resolve({outcome:"accepted"});dispatchEvent(e)})()');
+  await click('#site-install');await until(()=>evaluate('window.__installPrompted===true'),'native install prompt');assert.equal(await visible('#site-install'),false);
+  await rpc('Emulation.setUserAgentOverride',{userAgent:normalUA});console.log('OK installation guidance by browser, public-only visibility and supported native prompt');count++;
 
   await navigate('backup.html');await until(()=>visible('#backup-create'),'backup authorized');
   await evaluate('(()=>{document.getElementById("backup-password").value="Fictif-password-123";document.getElementById("backup-confirm").value="Fictif-password-123";window.__fixtureAuth("SIGNED_IN",{user:{id:"other-fixture"}})})()');
