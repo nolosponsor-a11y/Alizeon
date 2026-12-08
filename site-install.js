@@ -47,11 +47,10 @@ function activate(slug){
 function reset(){active=false;promptEvent=null;button.hidden=true;if(dialog.open)dialog.close();}
 
 root.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;});
-root.addEventListener('appinstalled',()=>{promptEvent=null;button.hidden=true;if(dialog.open)dialog.close();});
+root.addEventListener('appinstalled',()=>{promptEvent=null;document.getElementById('public-brand').focus();button.hidden=true;if(dialog.open)dialog.close();});
 button.addEventListener('click',async()=>{
  if(!active||installed())return;
- if(promptEvent){const event=promptEvent;promptEvent=null;try{await event.prompt();const choice=await event.userChoice;if(choice?.outcome==='accepted'){button.hidden=true;return;}}catch{}tutorial();return;}
- if(typeof navigator.install==='function'){try{await navigator.install();button.hidden=true;return;}catch{}}
+ if(promptEvent){const event=promptEvent;promptEvent=null;try{await event.prompt();const choice=await event.userChoice;if(choice?.outcome==='accepted'){document.getElementById('public-brand').focus();button.hidden=true;return;}}catch{}tutorial();return;}
  tutorial();
 });
 document.getElementById('site-install-close').addEventListener('click',()=>dialog.close());
