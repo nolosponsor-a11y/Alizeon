@@ -107,6 +107,8 @@ async function main(){
    await tab('contacts');
    await evaluate('window.__fixtureRows.business_contacts[0].details.loyalty_stamps=9');await click('#work-refresh');await until(ready,'loyalty reload');
    await click('#work-content [data-action=loyalty-stamp]');await until(ready,'earned stamp');assert.match(await text(),/10 \/ 10 tampons/);
+   assert.equal(await evaluate('!!document.querySelector("#work-content [data-action=loyalty-reward]")'),false);
+   await evaluate('(()=>{const f=document.querySelector("#loyalty-setting-form");f.elements.reward_label.value="Lavage offert";f.requestSubmit()})()');await until(ready,'reward chosen');assert.match(await text(),/Lavage offert/);
    await evaluate('window.confirm=()=>true');await click('#work-content [data-action=loyalty-reward]');await until(ready,'loyalty reward');assert.match(await text(),/0 \/ 10 tampons · 1 récompense/);
    await evaluate('window.__fixtureRows.companies[0].business_plan="Essentiel"');await click('#work-refresh');await until(ready,'loyalty downgrade');assert.equal(await evaluate('!!document.querySelector("#work-nav [data-tab=contacts]")'),false);
    assert.equal(await evaluate('window.__fixtureRows.business_contacts[0].details.loyalty_rewards'),1);
@@ -432,10 +434,13 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.equal(await evaluate('document.querySelector("#work-nav [aria-current=page]").dataset.tab'),'home');
   noErrors('V2 custom package isolation');console.log('OK V2 site sandbox, private preview, forbidden markup and per-company plan-safe customization');count++;
   await navigate('business-admin.html?company=20000000-0000-4000-8000-000000000001');await until(()=>visible('.company-tabs [data-section=site]'),'V2 company detail');await click('.company-tabs [data-section=site]');await until(()=>visible('#custom-site-form'),'V2 importer');
+  assert.equal(await evaluate('document.querySelector("#site-draft-admin")===null'),true);
+  assert.equal(await evaluate('document.querySelector("[data-action=publish-site]").disabled'),true);
   const packageData={format:'alizeon-site',schema:1,company:'fixture-alpha',site:{title:'Salon importé',html:'<h1>Salon de test</h1>',css:'h1{color:#333}'}};
   await evaluate('(()=>{const f=document.querySelector("#custom-site-form"),dt=new DataTransfer();dt.items.add(new File(['+JSON.stringify(JSON.stringify(packageData))+'],"site.alizeon.json",{type:"application/json"}));f.elements.package_file.files=dt.files;window.confirm=()=>true;f.requestSubmit()})()');
   await until(()=>evaluate('window.__fixtureRows.business_site_settings.some(x=>x.custom_site?.title==="Salon importé")'),'V2 saved draft');
   await until(()=>evaluate('!document.getElementById("work-refresh").disabled'),'V2 draft refresh');
+  assert.equal(await evaluate('document.querySelector("[data-action=publish-site]").disabled'),false);
   assert.equal(await evaluate('window.__fixtureRows.business_public_sites.some(x=>x.custom_site!=null)'),false);
   await click('.company-tabs [data-section=business]');await until(()=>visible('#custom-business-form'),'V2 Business editor');
   await evaluate('(()=>{const f=document.querySelector("#custom-business-form");f.elements.title.value="Espace Alpha personnalisé";f.elements.label_requests.value="Rendez-vous Alpha";f.elements.hide_resources.checked=true;f.requestSubmit()})()');

@@ -5,7 +5,7 @@
  const site=location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||location.pathname.endsWith('studio-stripe.html')||location.pathname.endsWith('backup.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
  const row=(id,company_id,x)=>({id,company_id,row_version:0,created_at:'2026-12-01T10:00:00Z',...x});
  const rows={
- companies:[{id:c1,row_version:0,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',stripe_test_managed:false},{id:c2,row_version:0,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',stripe_test_managed:false}],
+ companies:[{id:c1,row_version:0,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',loyalty_reward_label:'',stripe_test_managed:false},{id:c2,row_version:0,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',loyalty_reward_label:'',stripe_test_managed:false}],
  company_members:[{company_id:c1,user_id:uid,row_version:0,role:'owner'},{company_id:c2,user_id:uid,row_version:0,role:'owner'}],
  studio_admins:admin?[{user_id:uid}]:[],
  studio_clients:[{company_id:c1,row_version:0,status:'Actif',contact:'Contact Alpha'},{company_id:c2,row_version:0,status:'Actif'}],
@@ -54,12 +54,17 @@
  }
  const auth={getUser:async()=>({data:{user:globalThis.__fixtureUser}}),getSession:async()=>{if(globalThis.__fixturePauseSession){globalThis.__fixturePauseSession=false;await new Promise(r=>globalThis.__fixtureResumeSession=r);}return {data:{session:{user:globalThis.__fixtureUser,access_token:'fictional-token'}}};},onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
  async function rpc(name,args){
+  if(name==='business_loyalty_set_reward'){
+   const company=rows.companies.find(c=>c.id===args.p_company&&c.status==='active'&&['Pro','Premium'].includes(c.business_plan));
+   const label=String(args.p_label||'').trim();if(!company||!label||label.length>160)return {data:null,error:{message:'Récompense invalide'}};
+   company.loyalty_reward_label=label;company.row_version++;calls.push({operation:'rpc',name,args:structuredClone(args)});return {data:label,error:null};
+  }
   if(name==='business_loyalty_apply'){
    const company=rows.companies.find(c=>c.id===args.p_company&&c.status==='active'&&['Pro','Premium'].includes(c.business_plan));
    const contact=rows.business_contacts.find(c=>c.id===args.p_contact&&c.company_id===company?.id);
    if(!company||!contact||!['stamp','reward'].includes(args.p_kind))return {data:null,error:{message:'Fidélité non autorisée'}};
    const before=contact.details||{},stamps=before.loyalty_stamps||0,rewards=before.loyalty_rewards||0;
-   if(args.p_kind==='reward'&&stamps<10)return {data:null,error:{message:'Récompense indisponible'}};
+   if(args.p_kind==='reward'&&(stamps<10||!company.loyalty_reward_label))return {data:null,error:{message:'Récompense indisponible'}};
    contact.details={...before,loyalty_stamps:args.p_kind==='stamp'?stamps+1:stamps-10,loyalty_rewards:args.p_kind==='reward'?rewards+1:rewards};contact.row_version++;
    calls.push({operation:'rpc',name,args:structuredClone(args)});
    return {data:[{stamps:contact.details.loyalty_stamps,rewards:contact.details.loyalty_rewards,event_id:crypto.randomUUID()}],error:null};
