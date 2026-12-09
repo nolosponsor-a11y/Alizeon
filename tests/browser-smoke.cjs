@@ -8,7 +8,10 @@ async function until(fn,label,ms=12000){const end=Date.now()+ms;let last;while(D
 function executable(){for(const b of [process.env.CHROME_BIN,'google-chrome','chromium','chromium-browser'].filter(Boolean)){try{return execFileSync('which',[b],{encoding:'utf8'}).trim();}catch{}}throw Error('Chromium executable unavailable');}
 async function main(){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'alizeon-browser-'));
- const server=http.createServer((req,res)=>{
+ const siteHandler=new Function('fetch',fs.readFileSync(path.join(root,'functions/sites/[[path]].js'),'utf8').replace('export async function','async function')+';return onRequest;')(async()=>Response.json([{title:'Site fictif Alpha',theme:'forest'}]));
+ const server=http.createServer(async(req,res)=>{
+  if(req.url.startsWith('/sites/')){try{const result=await siteHandler({request:new Request('http://127.0.0.1'+req.url),params:{path:new URL(req.url,'http://127.0.0.1').pathname.slice(7).split('/')},env:{ASSETS:{fetch:async()=>new Response(fs.readFileSync(path.join(root,'entreprise.html'),'utf8'))}}});res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));}catch{res.writeHead(500).end();}return;}
+
   let pathname;try{pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);}catch{res.writeHead(400).end();return;}
   if(pathname==='/')pathname='/index.html';
   const file=path.resolve(root,'.'+pathname);
@@ -59,7 +62,7 @@ async function main(){
    const label=size.mobile?'mobile 393px':'desktop 1440px';await rpc('Emulation.setDeviceMetricsOverride',size);
    await navigate('index.html');await layout(size.width,label+' home');
    if(size.mobile){await click('.menu-toggle');assert.equal(await evaluate('document.querySelector(".menu-toggle").getAttribute("aria-expanded")'),'true');await click('.menu-toggle');assert.equal(await evaluate('document.querySelector(".menu-toggle").getAttribute("aria-expanded")'),'false');}
-   await click('.choose[data-plan="Pro"]');assert.equal(await evaluate('document.getElementById("offre").value'),'Pro');await click('#account-info');assert.equal(await evaluate('document.getElementById("account-dialog").open'),true);await evaluate('document.getElementById("account-dialog").close()');noErrors(label+' home');console.log('OK '+label+' homepage navigation');count++;
+   await click('.choose[data-plan="Pro"]');assert.equal(await evaluate('document.getElementById("offre").value'),'Pro');await evaluate('(()=>{const f=document.getElementById("contact-form");f.elements.entreprise.value="Atelier test";f.elements.email.value="contact@example.com";f.elements.projet.value="Un site sur mesure";f.elements.contact_consent.checked=true;f.requestSubmit()})()');assert.match(await evaluate('document.getElementById("send-project-email").href'),/^mailto:alizeon\.re@gmail\.com\?/);await click('#account-info');assert.equal(await evaluate('document.getElementById("account-dialog").open'),true);await evaluate('document.getElementById("account-dialog").close()');noErrors(label+' home');console.log('OK '+label+' homepage navigation');count++;
    for(const demo of ['auto','beaute','artisan','restaurant','location','sport']){
     await navigate('demo-'+demo+'.html');assert.ok(await visible('[data-v8-page="home"]'));await layout(size.width,label+' '+demo+' home');
     if(size.mobile){
@@ -113,6 +116,10 @@ async function main(){
    await evaluate('window.__fixtureRows.companies[0].business_plan="Essentiel"');await click('#work-refresh');await until(ready,'loyalty downgrade');assert.equal(await evaluate('!!document.querySelector("#work-nav [data-tab=contacts]")'),false);
    assert.equal(await evaluate('window.__fixtureRows.business_contacts[0].details.loyalty_rewards'),1);
    await evaluate('window.__fixtureRows.companies[0].business_plan="Pro"');await click('#work-refresh');await until(ready,'loyalty upgrade');await tab('contacts');assert.match(await text(),/1 récompense/);
+   await click('#work-content [data-action=loyalty-history]');await until(()=>visible('#work-dialog'),'loyalty history');assert.match(await evaluate('document.querySelector("#work-dialog").textContent'),/Récompense utilisée/);
+   await evaluate('(()=>{const f=document.querySelector("#loyalty-correction-form");f.elements.reason.value="Récompense saisie par erreur";f.requestSubmit()})()');await until(ready,'loyalty correction');assert.match(await text(),/10 \/ 10 tampons · 0 récompense/);
+   await click('#work-content [data-action=loyalty-history]');await until(()=>visible('#work-dialog'),'corrected history');assert.match(await evaluate('document.querySelector("#work-dialog").textContent'),/Récompense saisie par erreur/);assert.equal(await evaluate('!!document.querySelector("#loyalty-correction-form")'),false);
+   await click('#work-dialog [data-action=loyalty-link]');await until(()=>visible('#loyalty-private-link'),'private card link');assert.match(await evaluate('document.querySelector("#loyalty-private-link").value'),/carte.html#[a-f0-9]{64}$/);await click('#work-dialog [data-action=close]');
    assert.equal(await evaluate('document.querySelector("#work-nav .legacy-tools").open'),false);
    await evaluate('document.querySelector("#work-nav .legacy-tools summary").click()');await tab('tasks');assert.match(await text(),/Tâche Alpha/);
    await evaluate('window.__fixtureRows.companies[0].business_plan="Premium"');await click('#work-refresh');await until(ready,'Premium product navigation');
@@ -205,13 +212,14 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/130.0 Mobile/15E148 Safari/604.1','ouvrez l’adresse ci-dessous dans Safari'],
    ['Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36','Sur Android avec Chrome']
   ]){
-   await rpc('Emulation.setUserAgentOverride',{userAgent:ua});await navigate('entreprise.html?site=fixture-alpha');await until(()=>visible('#site-install'),'installation guide');await click('#site-install');
+   await rpc('Emulation.setUserAgentOverride',{userAgent:ua});await navigate('sites/fixture-alpha/');await until(()=>visible('#site-install'),'installation guide');await click('#site-install');
    assert.match(await evaluate('document.getElementById("site-install-intro").textContent'),new RegExp(expected));
-   assert.match(await evaluate('document.getElementById("site-install-url").value'),/entreprise\.html\?site=fixture-alpha$/);
+   assert.match(await evaluate('document.getElementById("site-install-url").value'),/sites\/fixture-alpha\/$/);
    await click('#site-install-close');assert.equal(await evaluate('document.getElementById("site-install-dialog").open'),false);noErrors('install '+expected);
   }
   await evaluate('(()=>{const e=new Event("beforeinstallprompt");e.prompt=()=>{window.__installPrompted=true;return Promise.resolve()};e.userChoice=Promise.resolve({outcome:"accepted"});dispatchEvent(e)})()');
   await click('#site-install');await until(()=>evaluate('window.__installPrompted===true'),'native install prompt');assert.equal(await visible('#site-install'),false);
+  assert.equal(await evaluate('document.querySelector("link[rel=manifest]").getAttribute("href")'),'/sites/fixture-alpha/manifest.webmanifest');
   await rpc('Emulation.setUserAgentOverride',{userAgent:normalUA});console.log('OK installation guidance by browser, public-only visibility and supported native prompt');count++;
 
   await navigate('backup.html');await until(()=>visible('#backup-create'),'backup authorized');
@@ -487,6 +495,8 @@ noErrors(label+' private Studio');console.log('OK '+label+' private Studio modul
   assert.ok(await evaluate('window.__fixtureRows.companies[0].business_config.modules.some(m=>m.key==="loyalty")'));
   noErrors('V2 import and editor');console.log('OK V2 import saves draft only, editor saves target company only');count++;
 
+  await navigate('carte.html#'+'a'.repeat(64));await until(()=>visible('#customer-card'),'private loyalty card');assert.match(await evaluate('document.body.textContent'),/7 tampon/);assert.match(await evaluate('document.body.textContent'),/Lavage offert/);assert.equal(await evaluate('document.querySelector("#card-site").getAttribute("href")'),'/sites/fixture-alpha/');
+  await navigate('carte.html#invalid');await until(async()=>/Lien de carte invalide/.test(await evaluate('document.body.textContent')),'invalid card');assert.equal(await visible('#customer-card'),false);noErrors('customer card');count++;
   // Optional independent axe-core audit, installed only in the isolated CI runner.
   if(process.env.AXE_SOURCE){
    const axeSource=fs.readFileSync(process.env.AXE_SOURCE,'utf8');

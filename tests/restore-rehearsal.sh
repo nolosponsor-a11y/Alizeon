@@ -34,6 +34,7 @@ db alizeon_ci_restore -q < tests/restore-checks.sql
 echo "OK restored RLS, triggers and excluded data"
 db alizeon_ci_restore -q < tests/restore-integration.sql
 db alizeon_ci_restore -q < tests/loyalty-integration.sql
+db alizeon_ci_restore -q < tests/loyalty-cards.sql
 echo 'OK isolated business integration and load scenarios'
 
 db alizeon_ci_restore -q < tests/module-evolution.sql

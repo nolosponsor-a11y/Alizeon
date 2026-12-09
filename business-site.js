@@ -1,7 +1,7 @@
 'use strict';
 (function(){
 const P=globalThis.AlizeonPackages;
-const A=globalThis.AB,{$,result,money}=A,params=new URLSearchParams(location.search),slug=params.get('site')||'',preview=params.get('preview')||'';
+const A=globalThis.AB,{$,result,money}=A,params=new URLSearchParams(location.search),slug=(/^\/sites\/([a-z0-9-]+)\/?$/.exec(location.pathname)?.[1])||params.get('site')||'',preview=params.get('preview')||'';
 const setStatus=(s,error=false)=>A.status(s,error,'site-status');
 let sb=null,submitting=false,previewEpoch=0,previewUser=null;
 function node(tag,text){const n=document.createElement(tag);if(text!=null)n.textContent=String(text);return n;}

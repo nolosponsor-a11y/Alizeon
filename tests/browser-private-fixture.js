@@ -2,9 +2,10 @@
 // Browser-only fixture. All reads, writes and identities are fictitious and in memory.
 (function(){
  const c1='20000000-0000-4000-8000-000000000001',c2='20000000-0000-4000-8000-000000000002',uid='10000000-0000-4000-8000-000000000001';
- const site=location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||location.pathname.endsWith('studio-stripe.html')||location.pathname.endsWith('backup.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
+ const site=location.pathname.startsWith('/sites/')||location.pathname.endsWith('entreprise.html'),params=new URLSearchParams(location.search),admin=location.pathname.endsWith('business-admin.html')||location.pathname.endsWith('studio-prive.html')||location.pathname.endsWith('studio-stripe.html')||location.pathname.endsWith('backup.html')||site&&params.has('preview'),user={id:uid,email:'fixture@example.invalid',email_confirmed_at:'2026-01-01'};
  const row=(id,company_id,x)=>({id,company_id,row_version:0,created_at:'2026-12-01T10:00:00Z',...x});
  const rows={
+ business_loyalty_events:[],
  companies:[{id:c1,row_version:0,name:'Entreprise fictive Alpha',slug:'fixture-alpha',status:'active',sector:'Automobile',business_plan:'Premium',loyalty_reward_label:'',stripe_test_managed:false},{id:c2,row_version:0,name:'Entreprise fictive Beta',slug:'fixture-beta',status:'active',sector:'Beauté',business_plan:'Essentiel',loyalty_reward_label:'',stripe_test_managed:false}],
  company_members:[{company_id:c1,user_id:uid,row_version:0,role:'owner'},{company_id:c2,user_id:uid,row_version:0,role:'owner'}],
  studio_admins:admin?[{user_id:uid}]:[],
@@ -54,6 +55,14 @@
  }
  const auth={getUser:async()=>({data:{user:globalThis.__fixtureUser}}),getSession:async()=>{if(globalThis.__fixturePauseSession){globalThis.__fixturePauseSession=false;await new Promise(r=>globalThis.__fixtureResumeSession=r);}return {data:{session:{user:globalThis.__fixtureUser,access_token:'fictional-token'}}};},onAuthStateChange(fn){globalThis.__fixtureAuth=fn;return {data:{subscription:{unsubscribe(){}}}}},signOut:async()=>({error:null})};
  async function rpc(name,args){
+  if(name==='business_loyalty_card_link')return {data:args.p_revoke?null:'a'.repeat(64),error:null};
+  if(name==='business_loyalty_card_read')return {data:args.p_token==='a'.repeat(64)?{company:'Entreprise fictive Alpha',slug:'fixture-alpha',stamps:7,rewards:1,reward:'Lavage offert'}:null,error:null};
+  if(name==='business_loyalty_correct'){
+   const event=rows.business_loyalty_events.find(x=>x.id===args.p_event);const contact=rows.business_contacts.find(x=>x.id===args.p_contact);if(!event||!contact)return {error:{message:'Opération inconnue'}};
+   contact.details.loyalty_stamps+=event.kind==='stamp'?-1:10;contact.details.loyalty_rewards+=event.kind==='reward'?-1:0;
+   rows.business_loyalty_events.push({id:crypto.randomUUID(),company_id:args.p_company,contact_id:contact.id,kind:'correction',stamps_after:contact.details.loyalty_stamps,rewards_after:contact.details.loyalty_rewards,correction_reason:args.p_reason,reverses_event_id:event.id,created_at:new Date().toISOString()});return {data:null,error:null};
+  }
+
   if(name==='business_loyalty_set_reward'){
    const company=rows.companies.find(c=>c.id===args.p_company&&c.status==='active'&&['Pro','Premium'].includes(c.business_plan));
    const label=String(args.p_label||'').trim();if(!company||!label||label.length>160)return {data:null,error:{message:'Récompense invalide'}};
@@ -67,7 +76,7 @@
    if(args.p_kind==='reward'&&(stamps<10||!company.loyalty_reward_label))return {data:null,error:{message:'Récompense indisponible'}};
    contact.details={...before,loyalty_stamps:args.p_kind==='stamp'?stamps+1:stamps-10,loyalty_rewards:args.p_kind==='reward'?rewards+1:rewards};contact.row_version++;
    calls.push({operation:'rpc',name,args:structuredClone(args)});
-   return {data:[{stamps:contact.details.loyalty_stamps,rewards:contact.details.loyalty_rewards,event_id:crypto.randomUUID()}],error:null};
+   const event={id:crypto.randomUUID(),company_id:company.id,contact_id:contact.id,kind:args.p_kind,stamps_after:contact.details.loyalty_stamps,rewards_after:contact.details.loyalty_rewards,reward_label:args.p_kind==='reward'?company.loyalty_reward_label:null,created_at:new Date().toISOString()};rows.business_loyalty_events.push(event);return {data:[{stamps:event.stamps_after,rewards:event.rewards_after,event_id:event.id}],error:null};
   }
  if(name==='studio_save_client'||name==='studio_save_client_checked'){
   if(!admin)throw Error('Fixture admin required');

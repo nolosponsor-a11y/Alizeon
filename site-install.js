@@ -35,13 +35,18 @@ function instructions(device){
 }
 function tutorial(){
  if(!active||installed())return;
+ if(!location.pathname.startsWith('/sites/')){location.assign(url.value);return;}
  const guide=instructions(detect());intro.textContent=guide.intro;steps.replaceChildren();
  for(const line of guide.steps){const li=document.createElement('li');li.textContent=line;steps.append(li);}
  note.textContent=guide.note;dialog.showModal();
 }
 function activate(slug){
  if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))return;
- const target=new URL('entreprise.html',location.href);target.search='';target.searchParams.set('site',slug);
+ const target=new URL('/sites/'+slug+'/',location.origin);
+ const base=target.pathname;
+ if(location.pathname.startsWith(base)){if('serviceWorker' in navigator)navigator.serviceWorker.register(base+'sw.js',{scope:base}).catch(()=>{});}
+ else{const manifest=document.createElement('link');manifest.rel='manifest';manifest.href=base+'manifest.webmanifest';document.head.append(manifest);const icon=document.createElement('link');icon.rel='apple-touch-icon';icon.href=base+'icon-192.png';document.head.append(icon);}
+
  url.value=target.href;active=true;button.hidden=installed();
 }
 function reset(){active=false;promptEvent=null;button.hidden=true;if(dialog.open)dialog.close();}

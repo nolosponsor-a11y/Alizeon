@@ -43,4 +43,4 @@ checkLocal('studio.webmanifest',manifest.start_url);
 for(const icon of manifest.icons){checkLocal('studio.webmanifest',icon.src);if(icon.type==='image/png'&&/^\d+x\d+$/.test(icon.sizes)){const png=fs.readFileSync(path.join(root,icon.src));assert.equal(png.subarray(1,4).toString(),'PNG');assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes,'manifest PNG dimensions');}}
 console.log(files.length+' HTML pages, '+ids+' IDs and '+refs+' local references verified');
 
-assert.equal(externalScripts,8,'Unexpected external scripts count');console.log('OK '+externalScripts+' SDK script tags pinned with verified SRI');
+assert.equal(externalScripts,9,'Unexpected external scripts count');console.log('OK '+externalScripts+' SDK script tags pinned with verified SRI');

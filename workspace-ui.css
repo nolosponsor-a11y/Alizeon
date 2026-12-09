@@ -158,3 +158,4 @@ body[data-custom-site=true] #site-view>.public-section{max-width:1000px;margin:1
 #site-install-dialog .site-install-link{display:block;margin:16px 0;font-weight:650}
 #site-install-dialog input{width:100%;margin-top:5px;font-weight:400}
 @media(max-width:600px){.public-top-actions{width:100%;justify-content:space-between}.public-top-actions #site-install{flex:1 1 auto}}
+.loyalty-customer{width:min(100% - 2rem,34rem);margin:3rem auto;line-height:1.6}.loyalty-customer progress{width:100%;height:1.5rem}.loyalty-balance{font-size:2rem;font-weight:700}#loyalty-private-link{width:100%;min-width:0}#work-dialog .panel{margin-block:1rem}

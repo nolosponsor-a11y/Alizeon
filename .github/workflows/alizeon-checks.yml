@@ -73,6 +73,8 @@ jobs:
         run: node tests/form-matrix.cjs
       - name: Formats import V2
         run: node tests/packages.cjs
+      - name: Applications installables par entreprise
+        run: node tests/site-app.cjs
       - name: Ressources et liens internes
         run: node tests/static-integrity.cjs
   restore-rehearsal:
