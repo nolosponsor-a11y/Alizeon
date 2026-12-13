@@ -61,3 +61,17 @@ body[data-demo=sport] #main .v8-hero h1{text-transform:uppercase;font-weight:900
 body[data-demo=sport] #main .v8-hero em{font-style:inherit}
 body[data-demo=sport] #main .service,body[data-demo=sport] #main .v8-steps article{border-radius:0;border-left:4px solid var(--v8-accent)}
 @media(max-width:720px){body[data-demo] #main .v8-hero,body[data-demo=artisan] #main .v8-hero{grid-template-columns:1fr}body[data-demo] #main .v8-steps,body[data-demo] #main .demo-services,body[data-demo=restaurant] #main .menu-items{grid-template-columns:1fr}body[data-demo=beauty] #main .service{flex-direction:column;align-items:flex-start;border-radius:12px}body[data-demo=artisan] #main .v8-steps article:nth-child(2){transform:none}body[data-demo] #main .v8-nav{justify-content:flex-start}body[data-demo] #main .v8-nav button{flex:1 1 auto;padding:.4rem;font-size:.86rem}body[data-demo] #main .v8-hero h1{font-size:clamp(2.6rem,11vw,4.5rem)}}
+/* The three selected demos carry separate public identities. */
+body[data-demo=restaurant] .demo-header{background:#26372e;color:#f5e8cf}
+body[data-demo=beauty] .demo-header{background:#613d43;color:#fff4ec}
+body[data-demo=rental] .demo-header{background:#183955;color:#f4f9ff}
+body[data-demo=beauty] #main .v8-steps article{border-radius:24px 24px 4px 4px}
+body[data-demo=rental] #main .v8-steps article{border-radius:12px;border-top:4px solid #315b9b}
+body[data-demo] #main .loyalty-preview{max-width:760px;margin:auto;padding:clamp(1.3rem,4vw,3rem);background:var(--v8-panel);color:var(--v8-ink);border:1px solid var(--v8-line);border-radius:18px}
+body[data-demo] #main .loyalty-preview h2{margin:.5rem 0 1.4rem}
+body[data-demo] #main .loyalty-preview p{color:var(--v8-ink);margin:1rem 0}
+body[data-demo] #main .loyalty-preview small{display:block;color:var(--v8-ink);opacity:.8;line-height:1.55}
+body[data-demo] #main .loyalty-dots{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:.45rem;margin:1.2rem 0}
+body[data-demo] #main .loyalty-dots span{aspect-ratio:1;border:2px solid var(--v8-accent);border-radius:50%}
+body[data-demo] #main .loyalty-dots .filled{background:var(--v8-accent)}
+@media(max-width:510px){body[data-demo] #main .loyalty-dots{gap:.22rem}body[data-demo] #main .loyalty-dots span{border-width:1px}}

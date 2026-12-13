@@ -6,3 +6,18 @@
 
 /* Visible keyboard focus on the commercial site. */
 :is(button,a,input,select,textarea):focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #1d2420}
+
+/* Three focused examples keep the agency home page short. */
+#realisations .portfolio-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+#realisations .project{display:flex;flex-direction:column}
+#realisations .preview{height:205px}
+#realisations .preview strong{font-size:clamp(29px,3vw,42px)}
+#realisations .project-info{flex:1;align-items:flex-start}
+#realisations .demo-links{grid-template-columns:1fr}
+#realisations .fine{margin-top:24px}
+@media(max-width:800px){#realisations .portfolio-grid{grid-template-columns:1fr;gap:26px}.hero-art{display:none}.hero{min-height:0;padding:40px 0}.section{padding-top:48px;padding-bottom:48px}#realisations .preview{height:190px}#realisations .demo-links{grid-template-columns:1fr 1fr}}
+@media(max-width:510px){#realisations .demo-links{grid-template-columns:1fr}.section{padding-top:39px;padding-bottom:39px}}
+.hero{grid-template-columns:1fr;min-height:0;padding:72px 0 62px}
+.hero-copy{max-width:900px}
+.hero .lead{max-width:670px}
+@media(max-width:800px){.hero{padding:40px 0}}

@@ -83,6 +83,27 @@ async function main(){
     console.log('OK '+label+' '+demo+' client-to-workspace fictional request');count++;
    }
   }
+  await navigate('index.html');
+  assert.equal(await evaluate('document.querySelectorAll("#realisations .project").length'),3);
+  assert.equal(await evaluate('document.querySelector("#solutions, #apropos, #faq")===null'),true);
+  for(const [page,plan] of [['demo-restaurant.html','Essentiel'],['demo-beaute.html','Pro'],['demo-location.html','Premium']]){
+   await navigate(page+'?vue=entreprise');await until(()=>visible('#pro-view'),plan+' workspace');
+   assert.match(await evaluate('document.querySelector(".pro-top .eyebrow").textContent'),new RegExp(plan));
+   const ids=await evaluate('[...document.querySelectorAll(".pro-nav button")].map(x=>x.dataset.id)');
+   assert.equal(ids.includes('resources'),plan==='Premium');assert.equal(ids.includes('clients'),plan!=='Essentiel');
+   assert.equal(ids.includes('finance'),plan==='Premium');
+   if(plan==='Pro'){
+    await click('.pro-nav [data-id=clients]');
+    for(let i=0;i<3;i++)await click('[data-action=stamp]');
+    assert.match(await evaluate('document.querySelector(".pro-panel").textContent'),/10 \/ 10 tampons/);
+    await click('[data-action=reward]');
+    assert.match(await evaluate('document.querySelector(".pro-panel").textContent'),/0 \/ 10 tampons · 1 récompense/);
+    await click('#view-client');await click('[data-v8-nav=loyalty]');
+    assert.match(await evaluate('document.getElementById("demo-loyalty").textContent'),/1 récompense/);
+   }
+   noErrors('three offer demos '+plan);
+  }
+  console.log('OK three distinct offer demos and Pro loyalty round trip');count++;
   const fixture=fs.readFileSync(path.join(__dirname,'browser-private-fixture.js'),'utf8');
   await rpc('Page.addScriptToEvaluateOnNewDocument',{source:fixture});
   for(const size of [{width:1440,height:900,deviceScaleFactor:1,mobile:false},{width:393,height:852,deviceScaleFactor:3,mobile:true}]){
